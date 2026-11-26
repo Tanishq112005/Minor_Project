@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from AI.routes import ai_router
 from Auth.routes import auth_router
 from Chat.routes import chat_router
+from Database_sedder.routes import database_seeder_router
 from Embedding.routes import embedding_router
 from middleware.auth_middleware import AuthMiddleware
 from middleware.developer_middleware import require_developer
@@ -42,5 +43,6 @@ app.include_router(developer_router)
 app.include_router(embedding_router)
 app.include_router(ai_router)
 app.include_router(vector_db_router)
+app.include_router(database_seeder_router)
 
 
