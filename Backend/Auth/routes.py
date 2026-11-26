@@ -18,7 +18,7 @@ from Auth.schemas import (
     VerifyPasswordResponse,
 )
 from middleware.auth_middleware import require_auth
-from middleware.developer_middleware import rate_limiter
+from middleware.rate_limiter import rate_limiter
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 

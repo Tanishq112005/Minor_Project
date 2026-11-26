@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, FastAPI
 from Auth.routes import auth_router
 from Chat.routes import chat_router
 from middleware.auth_middleware import AuthMiddleware
-from middleware.developer_middleware import rate_limiter, require_developer
+from middleware.developer_middleware import require_developer
+from middleware.rate_limiter import rate_limiter
 
 app = FastAPI()
 app.add_middleware(AuthMiddleware)

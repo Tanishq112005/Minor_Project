@@ -10,7 +10,7 @@ from Chat.schemas import (
     UpdateChatTitleRequest,
 )
 from middleware.auth_middleware import require_auth
-from middleware.developer_middleware import rate_limiter
+from middleware.rate_limiter import rate_limiter
 
 chat_router = APIRouter(
     prefix="/chat",

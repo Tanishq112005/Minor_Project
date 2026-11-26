@@ -4,10 +4,18 @@ from fastapi import Header, HTTPException, Request, status
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
-from Auth.jwt import JWT
-
 logger = logging.getLogger(__name__)
-jwt_service = JWT()
+
+_jwt_service = None
+
+
+def get_jwt_service():
+    global _jwt_service
+    if _jwt_service is None:
+        from Auth.jwt import JWT
+
+        _jwt_service = JWT()
+    return _jwt_service
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
@@ -21,7 +29,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
             if len(parts) == 2 and parts[0].lower() == "bearer":
                 token = parts[1]
                 try:
-                    payload = jwt_service.decode_access_token(token)
+                    jwt_svc = get_jwt_service()
+                    payload = jwt_svc.decode_access_token(token)
                     request.state.user = payload
                 except Exception as e:
                     logger.debug(f"AuthMiddleware token decode failed: {e}")
@@ -54,7 +63,8 @@ def get_current_user_payload(
 
     token = parts[1]
     try:
-        payload = jwt_service.decode_access_token(token)
+        jwt_svc = get_jwt_service()
+        payload = jwt_svc.decode_access_token(token)
         request.state.user = payload
         return payload
     except ValueError as e:
