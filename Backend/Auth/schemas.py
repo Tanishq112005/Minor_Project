@@ -10,11 +10,17 @@ class TokenPayload(BaseModel):
     user_name: str
     exp: Optional[int] = None
     iat: Optional[int] = None
+    token_type: Optional[str] = "access"
 
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
 
 
 class UserSignup(BaseModel):
@@ -36,6 +42,11 @@ class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
 
+class SendOtpRequest(BaseModel):
+    email: EmailStr
+    purpose: Optional[str] = "verification"
+
+
 class VerifyOtpRequest(BaseModel):
     email: EmailStr
     otp: str
@@ -44,6 +55,22 @@ class VerifyOtpRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     email: EmailStr
     otp: str
+    new_password: str
+
+
+class VerifyPasswordRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class VerifyPasswordResponse(BaseModel):
+    valid: bool
+    message: str
+    user_id: Optional[str] = None
+
+
+class ChangePasswordRequest(BaseModel):
+    old_password: str
     new_password: str
 
 

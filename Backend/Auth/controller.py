@@ -7,16 +7,21 @@ import httpx
 from Auth.jwt import JWT
 from Auth.repostories import UserRepository, user_repository
 from Auth.schemas import (
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     GoogleAuthRequest,
     MessageResponse,
+    RefreshTokenRequest,
     ResetPasswordRequest,
+    SendOtpRequest,
     TokenPayload,
     TokenResponse,
     UserLogin,
     UserResponse,
     UserSignup,
     VerifyOtpRequest,
+    VerifyPasswordRequest,
+    VerifyPasswordResponse,
 )
 from config.redis_client import RedisClient, redis_client
 from email_service.email_producer import EmailProducer, email_producer
@@ -44,7 +49,7 @@ class AuthController:
         return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
 
     @staticmethod
-    def verify_password(plain_password: str, hashed_password: str) -> bool:
+    def verify_password_hash(plain_password: str, hashed_password: str) -> bool:
         return bcrypt.checkpw(
             plain_password.encode("utf-8"), hashed_password.encode("utf-8")
         )
@@ -68,6 +73,7 @@ class AuthController:
             "role": signup_data.role,
             "hash_password": hashed_pwd,
             "access_token": None,
+            "refresh_token": None,
         }
         created_user = self.repo.create(user_doc)
 
@@ -77,10 +83,14 @@ class AuthController:
             role=created_user["role"],
             user_name=created_user["name"],
         )
-        token = self.jwt.create_access_token(payload)
-        self.repo.update_access_token(created_user["user_id"], token)
+        access_token = self.jwt.create_access_token(payload)
+        refresh_token = self.jwt.create_refresh_token(payload)
+        self.repo.update_tokens(
+            created_user["user_id"],
+            access_token=access_token,
+            refresh_token=refresh_token,
+        )
 
-        # Trigger welcome email via RabbitMQ
         try:
             self.email.send_welcome_email(
                 to_email=created_user["email"],
@@ -90,7 +100,8 @@ class AuthController:
             logger.warning(f"Failed to queue welcome email: {e}")
 
         return {
-            "access_token": token,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
             "token_type": "bearer",
             "user": UserResponse(
                 user_id=created_user["user_id"],
@@ -109,7 +120,7 @@ class AuthController:
                 detail="Invalid email or password",
             )
 
-        if not self.verify_password(
+        if not self.verify_password_hash(
             login_data.password, user.get("hash_password", "")
         ):
             raise HTTPException(
@@ -123,11 +134,17 @@ class AuthController:
             role=user.get("role", "user"),
             user_name=user["name"],
         )
-        token = self.jwt.create_access_token(payload)
-        self.repo.update_access_token(user["user_id"], token)
+        access_token = self.jwt.create_access_token(payload)
+        refresh_token = self.jwt.create_refresh_token(payload)
+        self.repo.update_tokens(
+            user["user_id"],
+            access_token=access_token,
+            refresh_token=refresh_token,
+        )
 
         return {
-            "access_token": token,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
             "token_type": "bearer",
             "user": UserResponse(
                 user_id=user["user_id"],
@@ -138,29 +155,117 @@ class AuthController:
             ),
         }
 
-    def forgot_password(
-        self, forgot_data: ForgotPasswordRequest
-    ) -> MessageResponse:
-        user = self.repo.find_by_email(forgot_data.email)
-        if not user:
-            # Return uniform message to prevent email enumeration
-            return MessageResponse(
-                message="If the email is registered, a verification OTP has been sent."
+    def refresh_access_token(
+        self, refresh_in: RefreshTokenRequest
+    ) -> TokenResponse:
+        try:
+            payload = self.jwt.decode_refresh_token(refresh_in.refresh_token)
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=str(e),
             )
 
-        otp = self.generate_otp()
-        self.redis.set_otp(email=user["email"], otp=otp, expiry_seconds=300)
+        user_id = payload.get("user_id")
+        user = self.repo.find_by_id(user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found",
+            )
 
-        # Queue OTP email via RabbitMQ
+        new_payload = TokenPayload(
+            email_id=user["email"],
+            user_id=user["user_id"],
+            role=user.get("role", "user"),
+            user_name=user["name"],
+        )
+        new_access_token = self.jwt.create_access_token(new_payload)
+        new_refresh_token = self.jwt.create_refresh_token(new_payload)
+        self.repo.update_tokens(
+            user["user_id"],
+            access_token=new_access_token,
+            refresh_token=new_refresh_token,
+        )
+
+        return TokenResponse(
+            access_token=new_access_token,
+            refresh_token=new_refresh_token,
+            token_type="bearer",
+        )
+
+    def send_otp(self, otp_in: SendOtpRequest) -> MessageResponse:
+        user = self.repo.find_by_email(otp_in.email)
+        user_name = user.get("name", "User") if user else "User"
+
+        otp = self.generate_otp()
+        self.redis.set_otp(email=otp_in.email, otp=otp, expiry_seconds=300)
+
+        # Publish email task to RabbitMQ
         self.email.send_otp_email(
-            to_email=user["email"],
+            to_email=otp_in.email,
             otp=otp,
-            user_name=user.get("name", "User"),
+            user_name=user_name,
         )
 
         return MessageResponse(
-            message="Verification OTP has been sent to your email."
+            message=f"Verification OTP sent to {otp_in.email} successfully."
         )
+
+    def verify_password(
+        self, verify_in: VerifyPasswordRequest
+    ) -> VerifyPasswordResponse:
+        user = self.repo.find_by_email(verify_in.email)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found",
+            )
+
+        if not self.verify_password_hash(
+            verify_in.password, user.get("hash_password", "")
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid password",
+            )
+
+        return VerifyPasswordResponse(
+            valid=True,
+            message="Password verified successfully",
+            user_id=user["user_id"],
+        )
+
+    def change_password(
+        self, user_id: str, change_in: ChangePasswordRequest
+    ) -> MessageResponse:
+        user = self.repo.find_by_id(user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found",
+            )
+
+        if not self.verify_password_hash(
+            change_in.old_password, user.get("hash_password", "")
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Incorrect current password",
+            )
+
+        new_hashed = self.hash_password(change_in.new_password)
+        self.repo.update_password(user_id, new_hashed)
+        return MessageResponse(message="Password changed successfully.")
+
+    def logout(self, user_id: str) -> MessageResponse:
+        self.repo.clear_tokens(user_id)
+        return MessageResponse(message="Logged out successfully.")
+
+    def forgot_password(
+        self, forgot_data: ForgotPasswordRequest
+    ) -> MessageResponse:
+        return self.send_otp(SendOtpRequest(email=forgot_data.email, purpose="password_reset"))
 
     def verify_otp(self, verify_data: VerifyOtpRequest) -> MessageResponse:
         stored_otp = self.redis.get_otp(verify_data.email)
@@ -248,6 +353,7 @@ class AuthController:
                 "hash_password": random_pwd,
                 "google_id": google_data.google_id,
                 "access_token": None,
+                "refresh_token": None,
             }
             user = self.repo.create(user_doc)
 
@@ -257,11 +363,17 @@ class AuthController:
             role=user.get("role", "user"),
             user_name=user["name"],
         )
-        token = self.jwt.create_access_token(payload)
-        self.repo.update_access_token(user["user_id"], token)
+        access_token = self.jwt.create_access_token(payload)
+        refresh_token = self.jwt.create_refresh_token(payload)
+        self.repo.update_tokens(
+            user["user_id"],
+            access_token=access_token,
+            refresh_token=refresh_token,
+        )
 
         return {
-            "access_token": token,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
             "token_type": "bearer",
             "user": UserResponse(
                 user_id=user["user_id"],

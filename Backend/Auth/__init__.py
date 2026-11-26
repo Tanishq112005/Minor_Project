@@ -3,10 +3,13 @@ from Auth.jwt import JWT
 from Auth.repostories import UserRepository, user_repository
 from Auth.routes import auth_router
 from Auth.schemas import (
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     GoogleAuthRequest,
     MessageResponse,
+    RefreshTokenRequest,
     ResetPasswordRequest,
+    SendOtpRequest,
     TokenPayload,
     TokenResponse,
     UserLogin,
@@ -14,6 +17,8 @@ from Auth.schemas import (
     UserResponse,
     UserSignup,
     VerifyOtpRequest,
+    VerifyPasswordRequest,
+    VerifyPasswordResponse,
 )
 
 __all__ = [
@@ -25,13 +30,18 @@ __all__ = [
     "auth_router",
     "TokenPayload",
     "TokenResponse",
+    "RefreshTokenRequest",
     "UserSignup",
     "UserRegister",
     "UserLogin",
     "UserResponse",
     "ForgotPasswordRequest",
+    "SendOtpRequest",
     "VerifyOtpRequest",
     "ResetPasswordRequest",
+    "VerifyPasswordRequest",
+    "VerifyPasswordResponse",
+    "ChangePasswordRequest",
     "GoogleAuthRequest",
     "MessageResponse",
 ]

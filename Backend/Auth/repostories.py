@@ -58,20 +58,40 @@ class UserRepository:
         return self._memory_users.get(user_id)
 
     def update_access_token(self, user_id: str, access_token: str) -> bool:
+        return self.update_tokens(user_id, access_token=access_token)
+
+    def update_refresh_token(self, user_id: str, refresh_token: str) -> bool:
+        return self.update_tokens(user_id, refresh_token=refresh_token)
+
+    def update_tokens(
+        self,
+        user_id: str,
+        access_token: Optional[str] = None,
+        refresh_token: Optional[str] = None,
+    ) -> bool:
         updated = False
+        update_fields: Dict[str, Any] = {"updated_at": datetime.now(timezone.utc)}
+        if access_token is not None:
+            update_fields["access_token"] = access_token
+        if refresh_token is not None:
+            update_fields["refresh_token"] = refresh_token
+
         if is_mongo_available():
             try:
                 result = self.collection.update_one(
-                    {"user_id": user_id}, {"$set": {"access_token": access_token}}
+                    {"user_id": user_id}, {"$set": update_fields}
                 )
                 updated = result.modified_count > 0
             except pymongo.errors.PyMongoError as e:
                 logger.warning(f"MongoDB unavailable ({e}), updating in-memory store.")
 
         if user_id in self._memory_users:
-            self._memory_users[user_id]["access_token"] = access_token
+            self._memory_users[user_id].update(update_fields)
             updated = True
         return updated
+
+    def clear_tokens(self, user_id: str) -> bool:
+        return self.update_tokens(user_id, access_token="", refresh_token="")
 
     def update_password(self, user_id: str, new_hash_password: str) -> bool:
         updated = False
@@ -95,6 +115,20 @@ class UserRepository:
             self._memory_users[user_id]["updated_at"] = datetime.now(timezone.utc)
             updated = True
         return updated
+
+    def delete_user(self, user_id: str) -> bool:
+        deleted = False
+        if is_mongo_available():
+            try:
+                result = self.collection.delete_one({"user_id": user_id})
+                deleted = result.deleted_count > 0
+            except pymongo.errors.PyMongoError as e:
+                logger.warning(f"MongoDB unavailable ({e}), deleting in-memory store.")
+
+        if user_id in self._memory_users:
+            del self._memory_users[user_id]
+            deleted = True
+        return deleted
 
 
 user_repository = UserRepository()
