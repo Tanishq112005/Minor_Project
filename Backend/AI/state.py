@@ -25,6 +25,9 @@ class AIChatRequest(BaseModel):
     user_name: Optional[str] = Field(
         None, description="Name of the user for personalization"
     )
+    user_id: Optional[str] = Field(
+        None, description="Optional user ID for chat persistence in database"
+    )
 
 
 class AIChatResponse(BaseModel):

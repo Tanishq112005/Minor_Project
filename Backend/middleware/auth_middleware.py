@@ -78,6 +78,32 @@ def get_current_user_payload(
 require_auth = get_current_user_payload
 
 
+def get_optional_user_payload(
+    request: Request,
+    authorization: Optional[str] = Header(None),
+) -> Optional[Dict[str, Any]]:
+    if hasattr(request.state, "user") and request.state.user is not None:
+        return request.state.user
+
+    if not authorization:
+        return None
+
+    parts = authorization.split()
+    if len(parts) == 2 and parts[0].lower() == "bearer":
+        token = parts[1]
+        try:
+            jwt_svc = get_jwt_service()
+            payload = jwt_svc.decode_access_token(token)
+            request.state.user = payload
+            return payload
+        except Exception:
+            return None
+    return None
+
+
+optional_auth = get_optional_user_payload
+
+
 def require_role(allowed_roles: List[str]):
     def role_checker(
         current_user: Dict[str, Any] = Header(None),

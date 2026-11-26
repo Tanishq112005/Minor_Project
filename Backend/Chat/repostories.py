@@ -21,11 +21,12 @@ class ChatRepository:
         user_id: str,
         title: str = "New Chat",
         initial_messages: Optional[List[Dict[str, Any]]] = None,
+        chat_session_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         now = datetime.now(timezone.utc)
-        chat_session_id = str(uuid4())
+        session_id = chat_session_id or str(uuid4())
         chat_doc = {
-            "chat_session_id": chat_session_id,
+            "chat_session_id": session_id,
             "user_id": user_id,
             "title": title,
             "messages": initial_messages or [],
@@ -44,7 +45,7 @@ class ChatRepository:
                     f"MongoDB chat insert failed ({e}), using memory fallback."
                 )
 
-        self._memory_chats[chat_session_id] = dict(chat_doc)
+        self._memory_chats[session_id] = dict(chat_doc)
         return dict(chat_doc)
 
     def get_user_chats(self, user_id: str) -> List[Dict[str, Any]]:

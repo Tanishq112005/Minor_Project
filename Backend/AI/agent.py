@@ -10,6 +10,7 @@ from AI.prompts import (
     build_system_prompt,
 )
 from AI.state import AgentState
+from Chat.chat_producer import chat_producer
 from config.model import openrouter_client
 from config.pinecone_client import pinecone_client
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
@@ -184,16 +185,22 @@ def run_agent(
     message: str,
     session_id: Optional[str] = None,
     user_name: Optional[str] = None,
+    user_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Synchronously execute the AI agent and return complete response."""
+    """Synchronously execute the AI agent and return complete response,
+
+    publishing the conversation turn to the Chat Producer queue.
+    """
     sid = session_id or f"session_{uuid.uuid4().hex[:12]}"
     uname = user_name or "Student"
+    uid = user_id or uname
 
     config = {"configurable": {"thread_id": sid}}
     initial_input = {
         "messages": [HumanMessage(content=message)],
         "session_id": sid,
         "user_name": uname,
+        "user_id": uid,
     }
 
     result = ai_graph.invoke(initial_input, config=config)
@@ -201,10 +208,26 @@ def run_agent(
     response_text = last_msg.content if hasattr(last_msg, "content") else str(last_msg)
     sources = result.get("metadata", {}).get("sources", [])
 
+    # Publish turn to Chat persistence queue (RabbitMQ -> MongoDB)
+    try:
+        chat_producer.send_chat_turn(
+            chat_session_id=sid,
+            user_id=uid,
+            human_message=message,
+            ai_response=response_text,
+            metadata={
+                "sources": sources,
+                "model": openrouter_client.model_name,
+            },
+        )
+    except Exception as e:
+        logger.warning(f"Failed to queue chat persistence task in run_agent: {e}")
+
     return {
         "response": response_text,
         "session_id": sid,
         "user_name": uname,
+        "user_id": uid,
         "sources": sources,
         "model": openrouter_client.model_name,
     }
@@ -214,6 +237,7 @@ async def run_agent_stream(
     message: str,
     session_id: Optional[str] = None,
     user_name: Optional[str] = None,
+    user_id: Optional[str] = None,
 ) -> AsyncIterator[str]:
     """Execute the AI agent and stream SSE formatted tokens in real time.
 
@@ -223,9 +247,13 @@ async def run_agent_stream(
     - data: {"type": "chunk", "content": "..."}\n\n
     - data: {"type": "done"}\n\n
     - data: [DONE]\n\n
+
+    Upon completion of the stream, dispatches the full conversation turn
+    to the chat producer queue for persistence in MongoDB.
     """
     sid = session_id or f"session_{uuid.uuid4().hex[:12]}"
     uname = user_name or "Student"
+    uid = user_id or uname
 
     # Step 1: Send start event
     yield f"data: {json.dumps({'type': 'start', 'session_id': sid, 'user_name': uname})}\n\n"
@@ -235,6 +263,7 @@ async def run_agent_stream(
         "messages": [HumanMessage(content=message)],
         "session_id": sid,
         "user_name": uname,
+        "user_id": uid,
     })
     retrieved_context = retrieval_res.get("retrieved_context", "")
     sources = retrieval_res.get("metadata", {}).get("sources", [])
@@ -242,8 +271,9 @@ async def run_agent_stream(
     if sources:
         yield f"data: {json.dumps({'type': 'sources', 'sources': sources})}\n\n"
 
-    # Step 3: Stream generated response
+    # Step 3: Stream generated response and collect full response tokens
     system_prompt = build_system_prompt(user_name=uname, retrieved_context=retrieved_context)
+    accumulated_tokens: List[str] = []
 
     # If OpenRouter is configured with a real API key, stream tokens
     if openrouter_client.is_configured():
@@ -253,20 +283,41 @@ async def run_agent_stream(
             async for chunk in llm.astream(messages):
                 token = chunk.content if hasattr(chunk, "content") else str(chunk)
                 if token:
+                    accumulated_tokens.append(token)
                     yield f"data: {json.dumps({'type': 'chunk', 'content': token})}\n\n"
         except Exception as e:
             logger.warning(f"Live streaming failed ({e}), streaming fallback.")
             fallback_text = _generate_local_fallback(message, uname, retrieved_context)
             for word in fallback_text.split(" "):
-                yield f"data: {json.dumps({'type': 'chunk', 'content': word + ' '})}\n\n"
+                w = word + " "
+                accumulated_tokens.append(w)
+                yield f"data: {json.dumps({'type': 'chunk', 'content': w})}\n\n"
                 await asyncio.sleep(0.02)
     else:
         # Stream markdown words with smooth typing animation
         fallback_text = _generate_local_fallback(message, uname, retrieved_context)
         for word in fallback_text.split(" "):
-            yield f"data: {json.dumps({'type': 'chunk', 'content': word + ' '})}\n\n"
+            w = word + " "
+            accumulated_tokens.append(w)
+            yield f"data: {json.dumps({'type': 'chunk', 'content': w})}\n\n"
             await asyncio.sleep(0.015)
 
-    # Step 4: Finalize stream
+    # Step 4: Publish completed stream to chat persistence queue
+    complete_response = "".join(accumulated_tokens).strip()
+    try:
+        chat_producer.send_chat_turn(
+            chat_session_id=sid,
+            user_id=uid,
+            human_message=message,
+            ai_response=complete_response,
+            metadata={
+                "sources": sources,
+                "model": openrouter_client.model_name,
+            },
+        )
+    except Exception as e:
+        logger.warning(f"Failed to queue chat persistence task in run_agent_stream: {e}")
+
+    # Step 5: Finalize stream
     yield f"data: {json.dumps({'type': 'done', 'session_id': sid})}\n\n"
     yield "data: [DONE]\n\n"

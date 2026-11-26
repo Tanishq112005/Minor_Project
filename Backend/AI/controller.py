@@ -14,13 +14,16 @@ class AIController:
         self,
         payload: AIChatRequest,
         default_user_name: Optional[str] = None,
+        current_user_id: Optional[str] = None,
     ) -> AIChatResponse:
         """Handle synchronous chat request returning full markdown response."""
         uname = payload.user_name or default_user_name or "Student"
+        uid = payload.user_id or current_user_id or uname
         result = run_agent(
             message=payload.message,
             session_id=payload.session_id,
             user_name=uname,
+            user_id=uid,
         )
         return AIChatResponse(
             response=result["response"],
@@ -34,13 +37,16 @@ class AIController:
         self,
         payload: AIChatRequest,
         default_user_name: Optional[str] = None,
+        current_user_id: Optional[str] = None,
     ) -> StreamingResponse:
         """Handle real-time SSE (Server-Sent Events) streaming response."""
         uname = payload.user_name or default_user_name or "Student"
+        uid = payload.user_id or current_user_id or uname
         generator = run_agent_stream(
             message=payload.message,
             session_id=payload.session_id,
             user_name=uname,
+            user_id=uid,
         )
         return StreamingResponse(
             generator,

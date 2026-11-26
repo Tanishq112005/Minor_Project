@@ -1,8 +1,9 @@
-from typing import Optional
+from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import StreamingResponse
 from AI.controller import AIController, ai_controller
 from AI.state import AIChatRequest, AIChatResponse, SeedKnowledgeResponse
+from middleware.auth_middleware import optional_auth
 from middleware.rate_limiter import rate_limiter
 
 ai_router = APIRouter(prefix="/ai", tags=["ai"])
@@ -18,10 +19,12 @@ ai_router = APIRouter(prefix="/ai", tags=["ai"])
 )
 def chat_with_ai(
     payload: AIChatRequest,
+    current_user: Optional[Dict[str, Any]] = Depends(optional_auth),
     controller: AIController = Depends(lambda: ai_controller),
 ):
     """Chat synchronously with Mitra - the IIIT Bhagalpur AI Assistant."""
-    return controller.chat(payload=payload)
+    user_id = current_user.get("user_id") if current_user else None
+    return controller.chat(payload=payload, current_user_id=user_id)
 
 
 @ai_router.post(
@@ -34,10 +37,12 @@ def chat_with_ai(
 )
 def stream_chat_with_ai_post(
     payload: AIChatRequest,
+    current_user: Optional[Dict[str, Any]] = Depends(optional_auth),
     controller: AIController = Depends(lambda: ai_controller),
 ):
     """Stream real-time SSE responses from Mitra via POST."""
-    return controller.chat_stream(payload=payload)
+    user_id = current_user.get("user_id") if current_user else None
+    return controller.chat_stream(payload=payload, current_user_id=user_id)
 
 
 @ai_router.get(
@@ -52,15 +57,19 @@ def stream_chat_with_ai_get(
     message: str = Query(..., description="User message prompt"),
     session_id: Optional[str] = Query(None, description="Optional session/thread ID"),
     user_name: Optional[str] = Query(None, description="Optional user name"),
+    user_id: Optional[str] = Query(None, description="Optional user ID"),
+    current_user: Optional[Dict[str, Any]] = Depends(optional_auth),
     controller: AIController = Depends(lambda: ai_controller),
 ):
     """Stream real-time SSE responses compatible with native EventSource in browsers."""
+    uid = current_user.get("user_id") if current_user else user_id
     payload = AIChatRequest(
         message=message,
         session_id=session_id,
         user_name=user_name,
+        user_id=uid,
     )
-    return controller.chat_stream(payload=payload)
+    return controller.chat_stream(payload=payload, current_user_id=uid)
 
 
 @ai_router.post(
