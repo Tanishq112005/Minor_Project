@@ -12,7 +12,11 @@ from Chat.schemas import (
 from middleware.auth_middleware import require_auth
 from middleware.developer_middleware import rate_limiter
 
-chat_router = APIRouter(prefix="/chat", tags=["chat"])
+chat_router = APIRouter(
+    prefix="/chat",
+    tags=["chat"],
+    dependencies=[Depends(require_auth)],
+)
 
 
 @chat_router.post(
@@ -20,7 +24,7 @@ chat_router = APIRouter(prefix="/chat", tags=["chat"])
     response_model=ChatSessionResponse,
     status_code=status.HTTP_201_CREATED,
     dependencies=[
-        Depends(rate_limiter(max_requests=15, window_seconds=60, key_prefix="chat_create"))
+        Depends(rate_limiter(max_requests=10, window_seconds=60, key_prefix="chat_create"))
     ],
 )
 def create_new_chat(
@@ -116,7 +120,7 @@ def delete_chat(
     "",
     response_model=MessageResponse,
     dependencies=[
-        Depends(rate_limiter(max_requests=5, window_seconds=60, key_prefix="chat_delete_all"))
+        Depends(rate_limiter(max_requests=3, window_seconds=60, key_prefix="chat_delete_all"))
     ],
 )
 def delete_all_user_chats(
