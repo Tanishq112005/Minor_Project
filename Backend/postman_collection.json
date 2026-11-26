@@ -1060,7 +1060,7 @@
         },
         {
             "name": "08 - FastMCP Server (Claude / ChatGPT / Gemini Integration)",
-            "description": "Model Context Protocol (MCP) server endpoints exposing the single `ask_mitra` tool and institutional resources (`mitra://about`, `mitra://topics`, `mitra://auth`).",
+            "description": "Model Context Protocol (MCP) server endpoints exposing the single \u0007sk_mitra tool and institutional resources (mitra://about, mitra://topics). Completely stateless with no authentication required.",
             "item": [
                 {
                     "name": "MCP Server Status & Capabilities",
@@ -1105,7 +1105,7 @@
                                 "ask"
                             ]
                         },
-                        "description": "REST bridge to the MCP `ask_mitra` tool. Embeds query, performs Pinecone vector search, runs Mitra prompt, and returns verified Markdown answer directly."
+                        "description": "REST bridge to the MCP \u0007sk_mitra tool. Embeds query, performs Pinecone vector search, runs Mitra prompt, and returns verified Markdown answer directly without authentication."
                     },
                     "response": []
                 },
@@ -1130,7 +1130,7 @@
                                 }
                             ]
                         },
-                        "description": "Reads institutional context resource (`mitra://about`, `mitra://topics`, `mitra://auth`). Used by external LLMs to understand IIIT Bhagalpur without user intervention."
+                        "description": "Reads institutional context resource (mitra://about, mitra://topics). Used by external LLMs to understand IIIT Bhagalpur without user intervention."
                     },
                     "response": []
                 },

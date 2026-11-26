@@ -18,9 +18,6 @@ class AskMitraRequest(BaseModel):
     user_name: Optional[str] = Field(
         default="Student", description="User's name for personalized response"
     )
-    auth_token: Optional[str] = Field(
-        default=None, description="Optional JWT bearer token for authenticated user"
-    )
 
 
 class AskMitraResponse(BaseModel):
@@ -50,7 +47,6 @@ def get_mcp_status():
         "resources": [
             "mitra://about",
             "mitra://topics",
-            "mitra://auth",
         ],
         "compatible_clients": [
             "Claude Desktop",
@@ -79,7 +75,6 @@ def query_mitra_tool(payload: AskMitraRequest):
     answer = ask_mitra(
         query=payload.query,
         user_name=payload.user_name or "Student",
-        auth_token=payload.auth_token,
     )
     return AskMitraResponse(
         status="success",
@@ -102,7 +97,6 @@ def get_resource(
     """Fetch content of an MCP resource by URI."""
     from MCP.server import (
         resource_about_mitra,
-        resource_auth_instructions,
         resource_topics_guide,
     )
 
@@ -111,11 +105,9 @@ def get_resource(
         content = resource_about_mitra()
     elif clean_uri in ("mitra://topics", "topics"):
         content = resource_topics_guide()
-    elif clean_uri in ("mitra://auth", "auth"):
-        content = resource_auth_instructions()
     else:
         content = (
-            f"# Unknown Resource: {uri}\n\nAvailable resources: `mitra://about`, `mitra://topics`, `mitra://auth`."
+            f"# Unknown Resource: {uri}\n\nAvailable resources: `mitra://about`, `mitra://topics`."
         )
 
     return {

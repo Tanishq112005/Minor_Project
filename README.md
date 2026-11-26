@@ -20,7 +20,7 @@ This repository powers the backend ecosystem for Mitra, featuring:
 3. **Dual-Store Simultaneous Reload & Synchronization**: Synchronizes transient Redis checkpoints with permanent MongoDB chat records so users never miss chat history across reloads.
 4. **Asynchronous RabbitMQ Chat Pipeline**: Decoupled persistence where `ChatProducer` dispatches messages to `chat_queue`, and `ChatConsumer` worker persists them to MongoDB and clears Redis checkpoints.
 5. **Automated Institutional Fact Seeder**: Developer-guarded web scraper using LangChain `WebBaseLoader` and an AI Fact Recognizer extracting structured facts ready for human review and vector database injection.
-6. **FastMCP Server**: Stateless Model Context Protocol (MCP) server exposing strictly **one tool** (`ask_mitra`) and institutional resources (`mitra://about`, `mitra://topics`, `mitra://auth`) to external LLM clients (Claude Desktop, ChatGPT, Gemini, Cursor).
+6. **FastMCP Server**: Stateless Model Context Protocol (MCP) server exposing strictly **one tool** (`ask_mitra`) and institutional resources (`mitra://about`, `mitra://topics`) to external LLM clients (Claude Desktop, ChatGPT, Gemini, Cursor).
 
 ---
 
@@ -141,7 +141,7 @@ When a client breaches these limits, the gateway returns `429 Too Many Requests`
 | **05. Database Seeder** | `/database-seeder` | Web scraper and AI fact extraction pipeline | Developer Key / Token |
 | **06. Vector Database** | `/vector-db` | Pinecone index statistics, manual injection, deletion | Developer Key / Token |
 | **07. Embedding Service**| `/embedding` | Local 384-dim MiniLM-L6-v2 vector generation | Public / Internal |
-| **08. FastMCP Server** | `/mcp` | Stateless MCP tool bridge for external LLM clients | Public / Optional Auth |
+| **08. FastMCP Server** | `/mcp` | Stateless MCP tool bridge for external LLM clients | Public (No Auth Required) |
 
 ---
 
@@ -653,7 +653,7 @@ The FastMCP server exposes strictly **ONE tool** (`ask_mitra`) and institutional
   "protocol": "FastMCP v4.2",
   "status": "ready",
   "tools": ["ask_mitra"],
-  "resources": ["mitra://about", "mitra://topics", "mitra://auth"]
+  "resources": ["mitra://about", "mitra://topics"]
 }
 ```
 
@@ -676,7 +676,6 @@ The FastMCP server exposes strictly **ONE tool** (`ask_mitra`) and institutional
 - **Supported URIs**:
   - `mitra://about`: Overview of IIIT Bhagalpur (INI, 50-acre Sabour campus, Ministry of Education).
   - `mitra://topics`: Supported knowledge categories (Academics, Placements, Campus, Admissions).
-  - `mitra://auth`: Instructions on using Bearer tokens for external agents.
 
 #### 4. Get Client Configuration
 - **Method**: `GET`

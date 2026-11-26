@@ -37,30 +37,17 @@ mcp = FastMCP(
 def ask_mitra(
     query: str,
     user_name: str = "Student",
-    auth_token: Optional[str] = None,
 ) -> str:
     """Execute stateless RAG search and generate authoritative answer for external LLMs.
 
     Args:
         query: The user's question about IIIT Bhagalpur.
         user_name: Optional name for greeting and personalization.
-        auth_token: Optional JWT Bearer token if user is signed in to our platform.
 
     Returns:
         Rich GitHub Markdown formatted response based on verified institutional facts.
     """
     uname = user_name
-    # Optional login/token verification
-    if auth_token:
-        try:
-            from Auth.jwt import JWT
-
-            jwt_svc = JWT()
-            clean_token = auth_token.replace("Bearer ", "").strip()
-            payload = jwt_svc.decode_access_token(clean_token)
-            uname = payload.get("user_name") or payload.get("email_id") or user_name
-        except Exception as e:
-            logger.debug(f"Optional MCP token decode failed: {e}")
 
     # 1. Embed query locally (384 dimensions)
     try:
@@ -162,15 +149,4 @@ def resource_topics_guide() -> str:
         "- Enygma: Annual Techno-Cultural Fest\n"
         "- Aagaz: Annual Sports Fest\n"
         "- Coding Club, Robotics Club, AI/ML Society, GDSC, IEEE Student Branch\n"
-    )
-
-
-@mcp.resource("mitra://auth")
-def resource_auth_instructions() -> str:
-    """Instructions on user authentication and session personalization."""
-    return (
-        "# Mitra Authentication & Personalization\n\n"
-        "- **Guest Access**: External AI models can call `ask_mitra` without an auth token for general inquiries.\n"
-        "- **Authenticated Access**: Registered users can pass their JWT Bearer token via `auth_token` "
-        "to personalize responses with their registered student/user identity.\n"
     )
