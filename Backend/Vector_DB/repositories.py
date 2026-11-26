@@ -90,7 +90,15 @@ class VectorDBRepository:
         """Inject curated institutional knowledge into target namespace."""
         from AI.prompts import IIIT_BHAGALPUR_KNOWLEDGE_BASE
 
-        items = knowledge_items or IIIT_BHAGALPUR_KNOWLEDGE_BASE
+        items = knowledge_items if knowledge_items is not None else IIIT_BHAGALPUR_KNOWLEDGE_BASE
+        if not items:
+            return {
+                "status": "success",
+                "count": 0,
+                "namespace": namespace,
+                "ids": [],
+                "message": "No static knowledge items provided. Use Database_sedder to dynamically scrape and inject facts into the vector database.",
+            }
         return self.inject_batch(documents=items, namespace=namespace)
 
     def search(

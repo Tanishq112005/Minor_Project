@@ -23,10 +23,14 @@ _knowledge_seeded = False
 
 
 def seed_iiit_bhagalpur_knowledge(force: bool = False) -> int:
-    """Seed the curated IIIT Bhagalpur factual knowledge into the vector database."""
+    """Seed dynamic factual knowledge into the vector database if defined."""
     global _knowledge_seeded
     if _knowledge_seeded and not force:
         return len(IIIT_BHAGALPUR_KNOWLEDGE_BASE)
+
+    if not IIIT_BHAGALPUR_KNOWLEDGE_BASE:
+        _knowledge_seeded = True
+        return 0
 
     try:
         items = []
@@ -39,11 +43,11 @@ def seed_iiit_bhagalpur_knowledge(force: bool = False) -> int:
         pinecone_client.upsert_texts(items=items, namespace=KNOWLEDGE_NAMESPACE)
         _knowledge_seeded = True
         logger.info(
-            f"Successfully indexed {len(items)} IIIT Bhagalpur facts into vector database namespace '{KNOWLEDGE_NAMESPACE}'."
+            f"Successfully indexed {len(items)} facts into vector database namespace '{KNOWLEDGE_NAMESPACE}'."
         )
         return len(items)
     except Exception as e:
-        logger.warning(f"Failed to seed IIIT Bhagalpur knowledge into vector DB: {e}")
+        logger.warning(f"Failed to seed knowledge into vector DB: {e}")
         return 0
 
 
@@ -156,7 +160,7 @@ def _generate_local_fallback(query: str, user_name: str, retrieved_context: str)
             f"\n\n### Key Highlights of IIIT Bhagalpur:\n"
             f"- **Institution**: Institute of National Importance (INI) under Ministry of Education, Govt. of India.\n"
             f"- **Campus**: 50-acre permanent campus at Sabour, Bhagalpur, along the banks of the sacred River Ganga.\n"
-            f"- **Degree Programs**: B.Tech in CSE, ECE, Mechatronics & Automation (MEA), and Data Science & AI (DSAI).\n"
+            f"- **Degree Programs**: B.Tech in CSE, ECE, Mechatronics & Automation (MEA), and Mathematics & Computing (MnC).\n"
             f"- **Admissions**: Through JEE Main via JoSAA and CSAB counseling.\n"
             f"- **Placements**: Top offers up to 39+ LPA with leading recruiters like Amazon, Microsoft, Intuit, Samsung, Infosys.\n"
             f"- **Flagship Fests**: *Enygma* (Annual Techno-Cultural Fest) and *Aagaz* (Sports Fest).\n\n"
