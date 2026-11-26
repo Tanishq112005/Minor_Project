@@ -1,8 +1,8 @@
 {
     "info": {
-        "_postman_id": "c9c2c02f-b60c-4cff-907e-iiitbh-mitra",
+        "_postman_id": "c9c2c02f-b60c-4cff-907e-iiitbh-mitra-v2",
         "name": "IIIT Bhagalpur - Mitra AI Assistant & Backend APIs",
-        "description": "Complete, production-ready Postman collection for IIIT Bhagalpur's Mitra AI Campus Guide system. Includes Authentication (JWT), Mitra AI RAG & SSE Streaming, Dual-Store Chat Session Management, RabbitMQ Worker Persistence, LangChain Institutional Web Scraper & Fact Seeder, Pinecone Vector DB, MiniLM Embedding Service, and FastMCP Server for Claude/ChatGPT/Gemini.",
+        "description": "Complete, production-ready Postman collection for IIIT Bhagalpur's Mitra AI Campus Guide system. Includes Automated Token Extraction, Authentication (JWT), Mitra AI RAG & SSE Streaming, Dual-Store Chat Session Management, RabbitMQ Worker Persistence, LangChain Institutional Web Scraper & Fact Seeder, Pinecone Vector DB, MiniLM Embedding Service, and FastMCP Server (Claude / ChatGPT / Gemini). Zero manual configuration required \u2014 import and execute.",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
     },
     "variable": [
@@ -28,19 +28,19 @@
         },
         {
             "key": "session_id",
-            "value": "session_iiitbh_demo_001",
+            "value": "session_demo_001",
             "type": "string"
         },
         {
             "key": "chat_session_id",
-            "value": "session_iiitbh_demo_001",
+            "value": "session_demo_001",
             "type": "string"
         }
     ],
     "item": [
         {
             "name": "01 - Health & System Status",
-            "description": "System health checks and developer status verification endpoints.",
+            "description": "Public liveness checks and developer access verification.",
             "item": [
                 {
                     "name": "System Health Check",
@@ -56,7 +56,7 @@
                                 "health"
                             ]
                         },
-                        "description": "Public liveness probe verifying that the FastAPI server is running."
+                        "description": "Public health check endpoint confirming that FastAPI server is operational."
                     },
                     "response": []
                 },
@@ -81,7 +81,7 @@
                                 "status"
                             ]
                         },
-                        "description": "Validates developer authorization via X-Developer-Key or Bearer token with developer/admin role. Protected by sliding-window rate limiting."
+                        "description": "Verifies developer authorization via X-Developer-Key or Bearer token with developer/admin role."
                     },
                     "response": []
                 }
@@ -89,7 +89,7 @@
         },
         {
             "name": "02 - Authentication & Authorization (JWT)",
-            "description": "User registration, OTP verification, login, JWT token refresh, password recovery, and profile inspection.",
+            "description": "User registration, OTP verification, login, JWT token refresh, password recovery, and profile inspection. Automatically captures access_token and refresh_token upon successful login or OTP verification.",
             "item": [
                 {
                     "name": "User Signup / Registration",
@@ -120,7 +120,7 @@
                     "response": []
                 },
                 {
-                    "name": "Verify OTP",
+                    "name": "Verify OTP (Auto-captures Token)",
                     "event": [
                         {
                             "listen": "test",
@@ -130,7 +130,7 @@
                                     "    var data = pm.response.json();",
                                     "    if (data.access_token) {",
                                     "        pm.collectionVariables.set('access_token', data.access_token);",
-                                    "        console.log('Access token updated from verify-otp');",
+                                    "        console.log('Access token captured from verify-otp');",
                                     "    }",
                                     "    if (data.refresh_token) {",
                                     "        pm.collectionVariables.set('refresh_token', data.refresh_token);",
@@ -163,7 +163,7 @@
                                 "verify-otp"
                             ]
                         },
-                        "description": "Verifies registration OTP and marks the account as verified."
+                        "description": "Verifies registration OTP and automatically sets access_token in Postman."
                     },
                     "response": []
                 },
@@ -212,7 +212,7 @@
                                 "login"
                             ]
                         },
-                        "description": "Authenticates user credentials and issues RS256/HS256 JWT access and refresh tokens. Postman test script auto-sets `access_token`."
+                        "description": "Authenticates user and returns JWT access and refresh tokens. Postman automatically sets access_token for all other endpoints."
                     },
                     "response": []
                 },
@@ -227,7 +227,7 @@
                                     "    var data = pm.response.json();",
                                     "    if (data.access_token) {",
                                     "        pm.collectionVariables.set('access_token', data.access_token);",
-                                    "        console.log('Access token refreshed');",
+                                    "        console.log('Access token refreshed successfully');",
                                     "    }",
                                     "}"
                                 ],
@@ -262,7 +262,32 @@
                     "response": []
                 },
                 {
-                    "name": "Forgot Password (Request OTP)",
+                    "name": "Get Current User Profile (/me)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/auth/me",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "me"
+                            ]
+                        },
+                        "description": "Retrieves the authenticated user's profile details using the Bearer token."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Forgot Password",
                     "request": {
                         "method": "POST",
                         "header": [
@@ -285,7 +310,7 @@
                                 "forgot-password"
                             ]
                         },
-                        "description": "Sends a password reset OTP to the user's registered email."
+                        "description": "Sends a password reset OTP to user's registered email."
                     },
                     "response": []
                 },
@@ -313,32 +338,7 @@
                                 "reset-password"
                             ]
                         },
-                        "description": "Resets the user password given a valid OTP code."
-                    },
-                    "response": []
-                },
-                {
-                    "name": "Get Current User Profile (/me)",
-                    "request": {
-                        "method": "GET",
-                        "header": [
-                            {
-                                "key": "Authorization",
-                                "value": "Bearer {{access_token}}",
-                                "type": "text"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{base_url}}/auth/me",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "auth",
-                                "me"
-                            ]
-                        },
-                        "description": "Retrieves the authenticated user's profile details. Requires Bearer JWT token."
+                        "description": "Resets user password with valid OTP code."
                     },
                     "response": []
                 },
@@ -363,7 +363,7 @@
                                 "logout"
                             ]
                         },
-                        "description": "Invalidates the user's active session and refresh token."
+                        "description": "Invalidates user active session and refresh token."
                     },
                     "response": []
                 }
@@ -373,25 +373,6 @@
             "name": "03 - Mitra AI Assistant (RAG & SSE Streaming)",
             "description": "Endpoints to interact with Mitra (IIIT Bhagalpur AI Companion). Answers are grounded via Pinecone vector RAG and formatted in GitHub-flavored Markdown. Supports SSE streaming and dual-store reload sync.",
             "item": [
-                {
-                    "name": "Mitra AI Health Check",
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{base_url}}/ai/health",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "ai",
-                                "health"
-                            ]
-                        },
-                        "description": "Verifies operational readiness of the AI agent, OpenRouter LLM, local embeddings, and Redis checkpointer."
-                    },
-                    "response": []
-                },
                 {
                     "name": "Ask Mitra (Synchronous RAG)",
                     "request": {
@@ -460,7 +441,38 @@
                                 "stream"
                             ]
                         },
-                        "description": "Server-Sent Events (SSE) streaming endpoint. Yields tokens in real-time (`data: {\"token\": \"...\", \"done\": false}`) followed by the complete Markdown response."
+                        "description": "Server-Sent Events (SSE) streaming endpoint. Yields tokens in real-time (`data: {\"type\": \"chunk\", \"content\": \"...\"}`) terminating with `data: [DONE]`."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Seed Knowledge Base",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/ai/seed-knowledge?force=false",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "ai",
+                                "seed-knowledge"
+                            ],
+                            "query": [
+                                {
+                                    "key": "force",
+                                    "value": "false"
+                                }
+                            ]
+                        },
+                        "description": "Re-indexes verified facts into the Pinecone vector database."
                     },
                     "response": []
                 },
@@ -486,7 +498,7 @@
                                 "{{session_id}}"
                             ]
                         },
-                        "description": "Fetches active chat history for a session from the Redis checkpointer."
+                        "description": "Fetches dialogue history for a session from the Redis checkpointer and MongoDB."
                     },
                     "response": []
                 },
@@ -513,7 +525,7 @@
                                 "reload"
                             ]
                         },
-                        "description": "Simultaneously inspects MongoDB and Redis, reconciles any discrepancy, synchronizes both stores, and returns the merged history."
+                        "description": "Simultaneously inspects MongoDB and Redis, reconciles discrepancies, synchronizes both stores, and returns the merged history."
                     },
                     "response": []
                 },
@@ -548,10 +560,28 @@
         },
         {
             "name": "04 - Chat Session Management (Dual-Store & RabbitMQ)",
-            "description": "Core chat microservice endpoints handling session lifecycles, user turns, dual MongoDB & Redis synchronization, and background RabbitMQ persistence.",
+            "description": "Microservice chat endpoints managing session lifecycles, user turns, dual MongoDB & Redis synchronization, and background RabbitMQ persistence.",
             "item": [
                 {
-                    "name": "Send Chat Message",
+                    "name": "Create New Chat Session (Auto-captures ID)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "if (pm.response.code === 201) {",
+                                    "    var data = pm.response.json();",
+                                    "    if (data.chat_session_id) {",
+                                    "        pm.collectionVariables.set('chat_session_id', data.chat_session_id);",
+                                    "        pm.collectionVariables.set('session_id', data.chat_session_id);",
+                                    "        console.log('Active chat_session_id set to: ' + data.chat_session_id);",
+                                    "    }",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
                     "request": {
                         "method": "POST",
                         "header": [
@@ -567,19 +597,52 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"chat_session_id\": \"{{chat_session_id}}\",\n    \"message\": \"Can you provide details about the Enygma techno-cultural fest and robotics club?\",\n    \"sender\": \"user\"\n}"
+                            "raw": "{\n    \"title\": \"B.Tech Admissions & Campus Inquiry\",\n    \"initial_message\": \"Hello, I want to know about CSE cutoffs and permanent campus facilities.\"\n}"
                         },
                         "url": {
-                            "raw": "{{base_url}}/chat/message",
+                            "raw": "{{base_url}}/chat",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "chat"
+                            ]
+                        },
+                        "description": "Creates a new chat session. Postman test script auto-updates `chat_session_id` and `session_id` variables."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Add Message to Chat Session",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"human_message\": \"Can you tell me about the Enygma techno-cultural fest and robotics club?\",\n    \"ai_response\": \"IIIT Bhagalpur hosts Enygma annually, and the Robotics Club actively organizes workshops.\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/chat/{{chat_session_id}}/message",
                             "host": [
                                 "{{base_url}}"
                             ],
                             "path": [
                                 "chat",
+                                "{{chat_session_id}}",
                                 "message"
                             ]
                         },
-                        "description": "Submits a user message to the chat session. Dispatches message turn to RabbitMQ queue for asynchronous worker persistence."
+                        "description": "Submits a human-AI message turn to the specific session."
                     },
                     "response": []
                 },
@@ -595,13 +658,12 @@
                             }
                         ],
                         "url": {
-                            "raw": "{{base_url}}/chat/sessions",
+                            "raw": "{{base_url}}/chat",
                             "host": [
                                 "{{base_url}}"
                             ],
                             "path": [
-                                "chat",
-                                "sessions"
+                                "chat"
                             ]
                         },
                         "description": "Retrieves metadata and recent summaries for all chat sessions belonging to the authenticated user."
@@ -656,6 +718,40 @@
                             ]
                         },
                         "description": "Simultaneously queries MongoDB and Redis checkpointer, merges any divergent messages, persists missing turns to MongoDB, and returns unified chat state."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Update Chat Title",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"title\": \"Updated Admissions & Campus Life\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/chat/{{chat_session_id}}/title",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "chat",
+                                "{{chat_session_id}}",
+                                "title"
+                            ]
+                        },
+                        "description": "Updates the title of an existing chat session."
                     },
                     "response": []
                 },
@@ -732,7 +828,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"url\": \"https://www.iiitbh.ac.in/about\",\n    \"max_characters\": 1500\n}"
+                            "raw": "{\n    \"url\": \"https://www.iiitbh.ac.in/about\",\n    \"max_characters\": 1200\n}"
                         },
                         "url": {
                             "raw": "{{base_url}}/database-seeder/preview",
@@ -798,7 +894,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"facts\": [\n        {\n            \"id\": \"iiitbh_mnc_program\",\n            \"text\": \"IIIT Bhagalpur offers B.Tech in Mathematics and Computing (MnC), combining theoretical mathematics, modern software engineering, and computational intelligence.\",\n            \"metadata\": {\n                \"title\": \"Mathematics and Computing Program\",\n                \"category\": \"academics\",\n                \"source_url\": \"https://www.iiitbh.ac.in/academics\",\n                \"confidence\": 0.98\n            }\n        },\n        {\n            \"id\": \"iiitbh_placement_2024\",\n            \"text\": \"IIIT Bhagalpur achieved top placement package of 39 LPA with participating recruiters including Amazon, Microsoft, Intuit, and Synopsys.\",\n            \"metadata\": {\n                \"title\": \"Placement Highlights\",\n                \"category\": \"placements\",\n                \"source_url\": \"https://www.iiitbh.ac.in/placements\",\n                \"confidence\": 0.95\n            }\n        }\n    ]\n}"
+                            "raw": "{\n    \"facts\": [\n        {\n            \"id\": \"iiitbh_mnc_program\",\n            \"text\": \"IIIT Bhagalpur offers B.Tech in Mathematics and Computing (MnC), combining theoretical mathematics, modern software engineering, and computational intelligence.\",\n            \"metadata\": {\n                \"title\": \"Mathematics and Computing Program\",\n                \"category\": \"academics\",\n                \"source_url\": \"https://www.iiitbh.ac.in/academics\",\n                \"confidence\": 0.98\n            }\n        },\n        {\n            \"id\": \"iiitbh_placement_highlights\",\n            \"text\": \"IIIT Bhagalpur achieved top placement package of 39 LPA with participating recruiters including Amazon, Microsoft, Intuit, and Synopsys.\",\n            \"metadata\": {\n                \"title\": \"Placement Highlights\",\n                \"category\": \"placements\",\n                \"source_url\": \"https://www.iiitbh.ac.in/placements\",\n                \"confidence\": 0.95\n            }\n        }\n    ]\n}"
                         },
                         "url": {
                             "raw": "{{base_url}}/database-seeder/store",
@@ -843,7 +939,7 @@
                                 "seed"
                             ]
                         },
-                        "description": "End-to-end scraper pipeline: loads URL, extracts institutional facts via AI, and optionally auto-stores into Pinecone."
+                        "description": "End-to-end scraper pipeline: loads URL, extracts institutional facts via AI, and auto-stores into Pinecone."
                     },
                     "response": []
                 }
@@ -851,7 +947,7 @@
         },
         {
             "name": "06 - Vector Database Management (Pinecone)",
-            "description": "Developer endpoints to directly inspect index statistics, inject raw facts, inject batches, and delete vectors in Pinecone.",
+            "description": "Developer endpoints to inspect index statistics, inject documents, search vectors, and delete vectors in Pinecone.",
             "item": [
                 {
                     "name": "Get Vector DB Index Stats",
@@ -874,7 +970,7 @@
                                 "stats"
                             ]
                         },
-                        "description": "Returns vector count, dimension (384), index name, and namespace breakdown."
+                        "description": "Returns vector count, dimension (384), index fullness, and namespace breakdown."
                     },
                     "response": []
                 },
@@ -895,7 +991,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"id\": \"iiitbh_ganga_campus\",\n    \"text\": \"The permanent campus of IIIT Bhagalpur spans 50 acres in Sabour along the banks of River Ganga.\",\n    \"metadata\": {\n        \"title\": \"Sabour Campus along River Ganga\",\n        \"category\": \"campus\",\n        \"source\": \"official_manual\"\n    }\n}"
+                            "raw": "{\n    \"text\": \"The permanent campus of IIIT Bhagalpur spans 50 acres in Sabour along the banks of River Ganga.\",\n    \"id\": \"iiitbh_ganga_campus\",\n    \"namespace\": \"iiit_bhagalpur\",\n    \"metadata\": {\n        \"title\": \"Sabour Campus along River Ganga\",\n        \"category\": \"campus\",\n        \"source\": \"official_manual\"\n    }\n}"
                         },
                         "url": {
                             "raw": "{{base_url}}/vector-db/inject",
@@ -907,7 +1003,7 @@
                                 "inject"
                             ]
                         },
-                        "description": "Embeds and upserts a single institutional fact into the Pinecone vector index."
+                        "description": "Embeds and upserts a single institutional document into the Pinecone vector index."
                     },
                     "response": []
                 },
@@ -928,16 +1024,17 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"items\": [\n        {\n            \"id\": \"fact_01\",\n            \"text\": \"IIIT Bhagalpur offers B.Tech programs in CSE, ECE, MEA, and MnC.\",\n            \"metadata\": {\n                \"category\": \"academics\"\n            }\n        },\n        {\n            \"id\": \"fact_02\",\n            \"text\": \"Enygma is the annual techno-cultural festival of IIIT Bhagalpur.\",\n            \"metadata\": {\n                \"category\": \"festivals\"\n            }\n        }\n    ]\n}"
+                            "raw": "{\n    \"documents\": [\n        {\n            \"text\": \"IIIT Bhagalpur offers B.Tech programs in CSE, ECE, MEA, and MnC.\",\n            \"id\": \"fact_01\",\n            \"metadata\": {\n                \"category\": \"academics\"\n            }\n        },\n        {\n            \"text\": \"Enygma is the annual techno-cultural festival of IIIT Bhagalpur.\",\n            \"id\": \"fact_02\",\n            \"metadata\": {\n                \"category\": \"festivals\"\n            }\n        }\n    ],\n    \"namespace\": \"iiit_bhagalpur\"\n}"
                         },
                         "url": {
-                            "raw": "{{base_url}}/vector-db/inject-batch",
+                            "raw": "{{base_url}}/vector-db/inject/batch",
                             "host": [
                                 "{{base_url}}"
                             ],
                             "path": [
                                 "vector-db",
-                                "inject-batch"
+                                "inject",
+                                "batch"
                             ]
                         },
                         "description": "Batch generates embeddings and upserts multiple vectors into Pinecone."
@@ -945,33 +1042,68 @@
                     "response": []
                 },
                 {
-                    "name": "Delete Fact Vector",
+                    "name": "Search Vector DB Directly",
                     "request": {
-                        "method": "DELETE",
+                        "method": "POST",
                         "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
                             {
                                 "key": "X-Developer-Key",
                                 "value": "{{dev_api_key}}",
                                 "type": "text"
                             }
                         ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"query\": \"Sabour Ganga campus facilities\",\n    \"top_k\": 3,\n    \"namespace\": \"iiit_bhagalpur\"\n}"
+                        },
                         "url": {
-                            "raw": "{{base_url}}/vector-db/delete?id=fact_01",
+                            "raw": "{{base_url}}/vector-db/search",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "vector-db",
+                                "search"
+                            ]
+                        },
+                        "description": "Developer endpoint to execute vector similarity search directly against Pinecone."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Delete Fact Vectors",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Developer-Key",
+                                "value": "{{dev_api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"ids\": [\n        \"fact_01\",\n        \"fact_02\"\n    ],\n    \"namespace\": \"iiit_bhagalpur\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/vector-db/delete",
                             "host": [
                                 "{{base_url}}"
                             ],
                             "path": [
                                 "vector-db",
                                 "delete"
-                            ],
-                            "query": [
-                                {
-                                    "key": "id",
-                                    "value": "fact_01"
-                                }
                             ]
                         },
-                        "description": "Removes a vector from Pinecone index by its ID."
+                        "description": "Removes vectors from Pinecone index by their IDs."
                     },
                     "response": []
                 }
@@ -982,26 +1114,7 @@
             "description": "Local 384-dimensional sentence transformer embedding generation service.",
             "item": [
                 {
-                    "name": "Embedding Model Info",
-                    "request": {
-                        "method": "GET",
-                        "header": [],
-                        "url": {
-                            "raw": "{{base_url}}/embedding/model-info",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "embedding",
-                                "model-info"
-                            ]
-                        },
-                        "description": "Returns model details (all-MiniLM-L6-v2, 384 dimensions, device type)."
-                    },
-                    "response": []
-                },
-                {
-                    "name": "Generate Single Embedding",
+                    "name": "Convert Single Text to Vector",
                     "request": {
                         "method": "POST",
                         "header": [
@@ -1015,13 +1128,13 @@
                             "raw": "{\n    \"text\": \"IIIT Bhagalpur Computer Science and Engineering curriculum\"\n}"
                         },
                         "url": {
-                            "raw": "{{base_url}}/embedding/generate",
+                            "raw": "{{base_url}}/embedding/convert",
                             "host": [
                                 "{{base_url}}"
                             ],
                             "path": [
                                 "embedding",
-                                "generate"
+                                "convert"
                             ]
                         },
                         "description": "Generates a 384-dimensional embedding vector locally."
@@ -1029,7 +1142,7 @@
                     "response": []
                 },
                 {
-                    "name": "Generate Batch Embeddings",
+                    "name": "Convert Batch Texts to Vectors",
                     "request": {
                         "method": "POST",
                         "header": [
@@ -1043,16 +1156,44 @@
                             "raw": "{\n    \"texts\": [\n        \"B.Tech in CSE\",\n        \"Permanent 50-acre Sabour campus\",\n        \"Highest placement 39 LPA\"\n    ]\n}"
                         },
                         "url": {
-                            "raw": "{{base_url}}/embedding/generate-batch",
+                            "raw": "{{base_url}}/embedding/batch",
                             "host": [
                                 "{{base_url}}"
                             ],
                             "path": [
                                 "embedding",
-                                "generate-batch"
+                                "batch"
                             ]
                         },
                         "description": "Batch generates 384-dimensional vectors for multiple input texts."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Compute Semantic Similarity",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"text1\": \"IIIT Bhagalpur\",\n    \"text2\": \"Indian Institute of Information Technology Bhagalpur\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/embedding/similarity",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "embedding",
+                                "similarity"
+                            ]
+                        },
+                        "description": "Computes cosine similarity between two sentences."
                     },
                     "response": []
                 }
@@ -1060,7 +1201,7 @@
         },
         {
             "name": "08 - FastMCP Server (Claude / ChatGPT / Gemini Integration)",
-            "description": "Model Context Protocol (MCP) server endpoints exposing the single \u0007sk_mitra tool and institutional resources (mitra://about, mitra://topics). Completely stateless with no authentication required.",
+            "description": "Model Context Protocol (MCP) server endpoints exposing the single `ask_mitra` tool and institutional resources (`mitra://about`, `mitra://topics`). Completely stateless with no authentication required.",
             "item": [
                 {
                     "name": "MCP Server Status & Capabilities",
@@ -1077,7 +1218,7 @@
                                 "status"
                             ]
                         },
-                        "description": "Returns MCP server status, exposed tools list (strictly `ask_mitra`), and registered institutional resources."
+                        "description": "Returns MCP server status, exposed tools list (strictly `ask_mitra`), and registered institutional resources (`mitra://about`, `mitra://topics`)."
                     },
                     "response": []
                 },
@@ -1105,7 +1246,7 @@
                                 "ask"
                             ]
                         },
-                        "description": "REST bridge to the MCP \u0007sk_mitra tool. Embeds query, performs Pinecone vector search, runs Mitra prompt, and returns verified Markdown answer directly without authentication."
+                        "description": "REST bridge to the MCP `ask_mitra` tool. Embeds query, performs Pinecone vector search, runs Mitra prompt, and returns verified Markdown answer directly without authentication."
                     },
                     "response": []
                 },
@@ -1130,7 +1271,7 @@
                                 }
                             ]
                         },
-                        "description": "Reads institutional context resource (mitra://about, mitra://topics). Used by external LLMs to understand IIIT Bhagalpur without user intervention."
+                        "description": "Reads institutional context resource (`mitra://about`, `mitra://topics`). Used by external LLMs to understand IIIT Bhagalpur without user intervention."
                     },
                     "response": []
                 },
