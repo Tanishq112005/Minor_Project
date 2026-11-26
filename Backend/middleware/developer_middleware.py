@@ -93,9 +93,14 @@ def rate_limiter(
         client_ip = request.client.host if request.client else "unknown_client"
         path = request.url.path
 
-        # If request has email in query or headers, include it in key
+        # If user is authenticated, rate limit per user_id; otherwise per IP
+        user = getattr(request.state, "user", None)
+        user_identifier = f"user:{user['user_id']}" if (user and isinstance(user, dict) and "user_id" in user) else f"ip:{client_ip}"
+
         email = request.headers.get("X-Target-Email", "")
-        identifier = f"{key_prefix}:{path}:{client_ip}:{email}".rstrip(":")
+        identifier = f"{key_prefix}:{path}:{user_identifier}"
+        if email:
+            identifier += f":email:{email}"
 
         is_limited, count, retry_after = rate_limiter_instance.is_rate_limited(
             key=identifier,

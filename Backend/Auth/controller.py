@@ -384,16 +384,27 @@ class AuthController:
             ),
         }
 
-    def get_current_user(self, token: str) -> Dict[str, Any]:
-        try:
-            payload = self.jwt.decode_access_token(token)
-        except ValueError as e:
+    def get_current_user(self, user_or_token: Any) -> Dict[str, Any]:
+        if isinstance(user_or_token, dict) and "user_id" in user_or_token:
+            user_id = user_or_token["user_id"]
+        elif isinstance(user_or_token, str) and "." in user_or_token:
+            try:
+                payload = self.jwt.decode_access_token(user_or_token)
+                user_id = payload.get("user_id")
+            except ValueError as e:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail=str(e),
+                )
+        elif isinstance(user_or_token, str):
+            user_id = user_or_token
+        else:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=str(e),
+                detail="Invalid user identifier",
             )
 
-        user = self.repo.find_by_id(payload.get("user_id"))
+        user = self.repo.find_by_id(user_id)
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
