@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, FastAPI
 from Auth.routes import auth_router
 from Chat.routes import chat_router
+from Embedding.routes import embedding_router
 from middleware.auth_middleware import AuthMiddleware
 from middleware.developer_middleware import require_developer
 from middleware.rate_limiter import rate_limiter
@@ -36,5 +37,6 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(developer_router)
+app.include_router(embedding_router)
 
 
