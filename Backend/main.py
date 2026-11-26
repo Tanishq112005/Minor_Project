@@ -6,6 +6,7 @@ from Embedding.routes import embedding_router
 from middleware.auth_middleware import AuthMiddleware
 from middleware.developer_middleware import require_developer
 from middleware.rate_limiter import rate_limiter
+from Vector_DB.routes import vector_db_router
 
 app = FastAPI()
 app.add_middleware(AuthMiddleware)
@@ -40,5 +41,6 @@ app.include_router(chat_router)
 app.include_router(developer_router)
 app.include_router(embedding_router)
 app.include_router(ai_router)
+app.include_router(vector_db_router)
 
 
