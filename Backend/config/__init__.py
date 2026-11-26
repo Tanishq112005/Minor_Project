@@ -7,6 +7,7 @@ from config.database import (
     get_user_collection,
     user_collection,
 )
+from config.embedding_client import EmbeddingClient, embedding_client
 from config.pinecone_client import PineconeClient, pinecone_client
 from config.rabbitmq_client import RabbitMQClient, rabbitmq_client
 from config.redis_client import RedisClient, redis_client
@@ -25,4 +26,6 @@ __all__ = [
     "rabbitmq_client",
     "PineconeClient",
     "pinecone_client",
+    "EmbeddingClient",
+    "embedding_client",
 ]

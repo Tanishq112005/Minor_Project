@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import math
 import os
@@ -15,7 +16,7 @@ class PineconeClient:
         api_key: Optional[str] = None,
         index_name: Optional[str] = None,
         namespace: Optional[str] = None,
-        dimension: int = 1536,
+        dimension: int = 384,
         metric: str = "cosine",
     ):
         self.api_key = api_key or os.getenv("PINECONE_API_KEY", "")
@@ -296,6 +297,72 @@ class PineconeClient:
             "namespaces": namespaces,
             "backend": "in_memory",
         }
+
+    def upsert_text(
+        self,
+        text: str,
+        vector_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+        namespace: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Embed a single text string using the 384-dim Hugging Face embedding model and upsert to Pinecone."""
+        from config.embedding_client import embedding_client
+
+        emb = embedding_client.embed_sentence(text)
+        vid = vector_id or f"txt_{hashlib.md5(text.encode()).hexdigest()[:12]}"
+        meta = dict(metadata or {})
+        meta["text"] = text
+        return self.upsert_vectors(vectors=[(vid, emb, meta)], namespace=namespace)
+
+    def upsert_texts(
+        self,
+        items: List[Union[str, Dict[str, Any]]],
+        namespace: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Batch-embed multiple text strings or dictionaries and upsert to Pinecone."""
+        from config.embedding_client import embedding_client
+
+        texts: List[str] = []
+        meta_list: List[Dict[str, Any]] = []
+        id_list: List[str] = []
+
+        for i, item in enumerate(items):
+            if isinstance(item, str):
+                texts.append(item)
+                meta_list.append({"text": item})
+                id_list.append(f"txt_{hashlib.md5(item.encode()).hexdigest()[:12]}_{i}")
+            elif isinstance(item, dict):
+                t = item.get("text", "")
+                texts.append(t)
+                m = dict(item.get("metadata", {}))
+                m["text"] = t
+                meta_list.append(m)
+                vid = item.get("id") or f"txt_{hashlib.md5(t.encode()).hexdigest()[:12]}_{i}"
+                id_list.append(vid)
+
+        embeddings = embedding_client.embed_sentences(texts)
+        vectors = [(vid, emb, m) for vid, emb, m in zip(id_list, embeddings, meta_list)]
+        return self.upsert_vectors(vectors=vectors, namespace=namespace)
+
+    def search_by_text(
+        self,
+        query_text: str,
+        top_k: int = 5,
+        namespace: Optional[str] = None,
+        filter: Optional[Dict[str, Any]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Search similar texts in Pinecone using a natural language query sentence."""
+        from config.embedding_client import embedding_client
+
+        query_embedding = embedding_client.embed_sentence(query_text)
+        res = self.query_vectors(
+            vector=query_embedding,
+            top_k=top_k,
+            namespace=namespace,
+            filter=filter,
+            include_metadata=True,
+        )
+        return res.get("matches", [])
 
 
 pinecone_client = PineconeClient()

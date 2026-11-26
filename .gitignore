@@ -23,3 +23,7 @@ htmlcov/
 # IDE
 .vscode/
 .idea/
+
+# Models & ONNX cache
+*.onnx
+models/
