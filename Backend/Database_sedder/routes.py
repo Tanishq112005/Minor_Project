@@ -11,6 +11,8 @@ from Database_sedder.schemas import (
     PreviewUrlResponse,
     SeedFromUrlRequest,
     SeedFromUrlResponse,
+    StoreReviewedFactsRequest,
+    StoreReviewedFactsResponse,
 )
 from middleware.developer_middleware import require_developer
 from middleware.rate_limiter import rate_limiter
@@ -71,6 +73,23 @@ def seed_from_url(
 ):
     """Scrape webpage, extract facts via AI Fact Recognizer, and upsert directly into Pinecone vector DB."""
     return controller.seed_from_url(payload=payload)
+
+
+@database_seeder_router.post(
+    "/store",
+    response_model=StoreReviewedFactsResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        Depends(rate_limiter(max_requests=15, window_seconds=60, key_prefix="seeder_store"))
+    ],
+)
+def store_reviewed_facts(
+    payload: StoreReviewedFactsRequest,
+    developer: Dict[str, Any] = Depends(require_developer),
+    controller: DatabaseSeederController = Depends(lambda: database_seeder_controller),
+):
+    """Store human-reviewed facts into the Vector Database on developer's own action."""
+    return controller.store_reviewed_facts(payload=payload)
 
 
 @database_seeder_router.get(

@@ -17,6 +17,8 @@ from Database_sedder.schemas import (
     ScrapedFactMetadata,
     SeedFromUrlRequest,
     SeedFromUrlResponse,
+    StoreReviewedFactsRequest,
+    StoreReviewedFactsResponse,
 )
 
 __all__ = [
@@ -31,6 +33,8 @@ __all__ = [
     "ExtractFactsResponse",
     "SeedFromUrlRequest",
     "SeedFromUrlResponse",
+    "StoreReviewedFactsRequest",
+    "StoreReviewedFactsResponse",
     "PreviewUrlRequest",
     "PreviewUrlResponse",
     "ScrapedFact",

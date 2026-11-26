@@ -22,6 +22,8 @@ from Database_sedder.schemas import (
     ScrapedFactMetadata,
     SeedFromUrlRequest,
     SeedFromUrlResponse,
+    StoreReviewedFactsRequest,
+    StoreReviewedFactsResponse,
 )
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -132,6 +134,45 @@ class DatabaseSeederController:
             facts_extracted=len(facts),
             facts_injected=injected_count,
             facts=facts,
+        )
+
+    def store_reviewed_facts(
+        self, payload: StoreReviewedFactsRequest
+    ) -> StoreReviewedFactsResponse:
+        """Store developer-reviewed facts into the Pinecone Vector Database."""
+        items = []
+        for fact in payload.facts:
+            items.append({
+                "id": fact.id,
+                "text": fact.text,
+                "metadata": {
+                    "title": fact.metadata.title,
+                    "category": fact.metadata.category,
+                    "source_url": fact.metadata.source_url,
+                    "confidence": fact.metadata.confidence,
+                    "scraped_at": fact.metadata.scraped_at.isoformat(),
+                },
+            })
+
+        upserted = pinecone_client.upsert_texts(
+            items=items,
+            namespace=payload.namespace,
+        )
+        if isinstance(upserted, dict):
+            stored_count = int(upserted.get("upserted_count", len(items)))
+        elif isinstance(upserted, int):
+            stored_count = upserted
+        else:
+            stored_count = len(items)
+
+        logger.info(
+            f"Developer stored {stored_count} reviewed facts into namespace '{payload.namespace}'"
+        )
+        return StoreReviewedFactsResponse(
+            status="success",
+            namespace=payload.namespace,
+            facts_stored=stored_count,
+            fact_ids=[f.id for f in payload.facts],
         )
 
     def _run_ai_fact_extraction(

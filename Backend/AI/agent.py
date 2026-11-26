@@ -193,15 +193,29 @@ def run_agent(
 ) -> Dict[str, Any]:
     """Synchronously execute the AI agent and return complete response,
 
-    publishing the conversation turn to the Chat Producer queue.
+    incorporating past conversation history from MongoDB and vector context,
+    then publishing the conversation turn to the Chat Producer queue.
     """
     sid = session_id or f"session_{uuid.uuid4().hex[:12]}"
     uname = user_name or "Student"
     uid = user_id or uname
 
+    # Load prior conversation history from MongoDB to guarantee continuity
+    from Chat.repostories import chat_repository
+    chat_doc = chat_repository.get_chat_by_id(sid, user_id=uid)
+    history_messages: List[BaseMessage] = []
+    if chat_doc and "messages" in chat_doc:
+        for turn in chat_doc["messages"]:
+            h = turn.get("human_message")
+            a = turn.get("ai_response")
+            if h:
+                history_messages.append(HumanMessage(content=h))
+            if a:
+                history_messages.append(AIMessage(content=a))
+
     config = {"configurable": {"thread_id": sid}}
     initial_input = {
-        "messages": [HumanMessage(content=message)],
+        "messages": history_messages + [HumanMessage(content=message)],
         "session_id": sid,
         "user_name": uname,
         "user_id": uid,
@@ -259,12 +273,25 @@ async def run_agent_stream(
     uname = user_name or "Student"
     uid = user_id or uname
 
+    # Load prior conversation history from MongoDB to guarantee continuity
+    from Chat.repostories import chat_repository
+    chat_doc = chat_repository.get_chat_by_id(sid, user_id=uid)
+    history_messages: List[BaseMessage] = []
+    if chat_doc and "messages" in chat_doc:
+        for turn in chat_doc["messages"]:
+            h = turn.get("human_message")
+            a = turn.get("ai_response")
+            if h:
+                history_messages.append(HumanMessage(content=h))
+            if a:
+                history_messages.append(AIMessage(content=a))
+
     # Step 1: Send start event
     yield f"data: {json.dumps({'type': 'start', 'session_id': sid, 'user_name': uname})}\n\n"
 
     # Step 2: Retrieve facts from Vector DB
     retrieval_res = retrieve_context_node({
-        "messages": [HumanMessage(content=message)],
+        "messages": history_messages + [HumanMessage(content=message)],
         "session_id": sid,
         "user_name": uname,
         "user_id": uid,
@@ -283,7 +310,11 @@ async def run_agent_stream(
     if openrouter_client.is_configured():
         try:
             llm = openrouter_client.get_llm(temperature=0.6, streaming=True)
-            messages = [SystemMessage(content=system_prompt), HumanMessage(content=message)]
+            messages = (
+                [SystemMessage(content=system_prompt)]
+                + history_messages
+                + [HumanMessage(content=message)]
+            )
             async for chunk in llm.astream(messages):
                 token = chunk.content if hasattr(chunk, "content") else str(chunk)
                 if token:

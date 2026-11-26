@@ -59,12 +59,11 @@ class ChatConsumer:
             logger.info(
                 f"Appending message to existing chat session '{chat_session_id}' for user '{user_id}'"
             )
-            updated_chat = self.repo.add_message(
+            saved_chat = self.repo.add_message(
                 chat_session_id=chat_session_id,
                 user_id=user_id,
                 message_dict=message_dict,
             )
-            return updated_chat
         else:
             # Generate title from first human message
             clean_msg = human_message.strip()
@@ -78,13 +77,29 @@ class ChatConsumer:
             logger.info(
                 f"Creating new chat session '{chat_session_id}' titled '{title}' for user '{user_id}'"
             )
-            new_chat = self.repo.create_chat(
+            saved_chat = self.repo.create_chat(
                 user_id=user_id,
                 title=title,
                 initial_messages=[message_dict],
                 chat_session_id=chat_session_id,
             )
-            return new_chat
+
+        # Remove from Redis once safely persisted in MongoDB database
+        try:
+            from AI.checkpointer import checkpointer
+
+            checkpointer.delete_thread(chat_session_id)
+            from config.redis_client import redis_client
+
+            redis_client.delete_key(f"chat:transient:{chat_session_id}")
+            redis_client.delete_key(f"chat:session:{chat_session_id}")
+            logger.info(
+                f"Removed session '{chat_session_id}' from Redis after persisting to MongoDB."
+            )
+        except Exception as e:
+            logger.debug(f"Redis removal notice: {e}")
+
+        return saved_chat
 
     def process_message(self, ch, method, properties, body):
         """Pika callback to consume, persist, and acknowledge RabbitMQ messages."""

@@ -97,3 +97,23 @@ class PreviewUrlResponse(BaseModel):
     character_count: int
     word_count: int
     content_sample: str
+
+
+class StoreReviewedFactsRequest(BaseModel):
+    """Payload for developer to store human-reviewed facts into the vector database."""
+
+    facts: List[ScrapedFact] = Field(
+        ..., min_length=1, description="List of reviewed fact objects"
+    )
+    namespace: str = Field(
+        default="iiit_bhagalpur", description="Target Pinecone vector namespace"
+    )
+
+
+class StoreReviewedFactsResponse(BaseModel):
+    """Response returned after storing reviewed facts."""
+
+    status: str = "success"
+    namespace: str
+    facts_stored: int
+    fact_ids: List[str]
