@@ -11,6 +11,7 @@ from Auth.schemas import (
     UserSignup,
     VerifyOtpRequest,
 )
+from middleware.developer_middleware import rate_limiter
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -45,7 +46,19 @@ def login(login_data: UserLogin, controller: AuthController = Depends(lambda: au
     return controller.login(login_data)
 
 
-@auth_router.post("/forgot-password", response_model=MessageResponse)
+@auth_router.post(
+    "/forgot-password",
+    response_model=MessageResponse,
+    dependencies=[
+        Depends(
+            rate_limiter(
+                max_requests=3,
+                window_seconds=60,
+                key_prefix="otp_request",
+            )
+        )
+    ],
+)
 def forgot_password(
     forgot_data: ForgotPasswordRequest,
     controller: AuthController = Depends(lambda: auth_controller),

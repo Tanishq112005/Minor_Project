@@ -1,9 +1,13 @@
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from Auth.routes import auth_router
+from middleware.auth_middleware import AuthMiddleware
+from middleware.developer_middleware import rate_limiter, require_developer
 
 app = FastAPI()
+app.add_middleware(AuthMiddleware)
 
 health_router = APIRouter()
+developer_router = APIRouter(prefix="/developer", tags=["developer"])
 
 
 @health_router.get("/health")
@@ -11,6 +15,23 @@ def health_check():
     return {"status": "healthy"}
 
 
+@developer_router.get(
+    "/status",
+    dependencies=[
+        Depends(require_developer),
+        Depends(rate_limiter(max_requests=10, window_seconds=60, key_prefix="dev_api")),
+    ],
+)
+def developer_status():
+    return {
+        "status": "active",
+        "access": "developer_granted",
+        "rate_limiting": "sliding_window_log_active",
+    }
+
+
 app.include_router(health_router)
 app.include_router(auth_router)
+app.include_router(developer_router)
+
 
