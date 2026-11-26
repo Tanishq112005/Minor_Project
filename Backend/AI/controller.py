@@ -68,5 +68,15 @@ class AIController:
             namespace="iiit_bhagalpur",
         )
 
+    def reload_session(
+        self,
+        session_id: str,
+        user_id: Optional[str] = None,
+    ):
+        """Simultaneously check and sync MongoDB and Redis checkpointer for an AI session."""
+        from Chat.controller import chat_controller
+        uid = user_id or "anonymous_student"
+        return chat_controller.reload_and_sync_chat(session_id, uid)
+
 
 ai_controller = AIController()

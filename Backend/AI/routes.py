@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import StreamingResponse
 from AI.controller import AIController, ai_controller
 from AI.state import AIChatRequest, AIChatResponse, SeedKnowledgeResponse
+from Chat.schemas import ChatSessionResponse
 from middleware.auth_middleware import optional_auth
 from middleware.rate_limiter import rate_limiter
 
@@ -86,3 +87,37 @@ def seed_knowledge(
 ):
     """Re-index and verify IIIT Bhagalpur facts in vector database."""
     return controller.seed_knowledge(force=force)
+
+
+@ai_router.get(
+    "/session/{session_id}",
+    response_model=ChatSessionResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(rate_limiter(max_requests=40, window_seconds=60, key_prefix="ai_session_get"))
+    ],
+)
+@ai_router.get(
+    "/session/{session_id}/reload",
+    response_model=ChatSessionResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(rate_limiter(max_requests=40, window_seconds=60, key_prefix="ai_session_reload_get"))
+    ],
+)
+@ai_router.post(
+    "/session/{session_id}/reload",
+    response_model=ChatSessionResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(rate_limiter(max_requests=40, window_seconds=60, key_prefix="ai_session_reload_post"))
+    ],
+)
+def reload_ai_session(
+    session_id: str,
+    current_user: Optional[Dict[str, Any]] = Depends(optional_auth),
+    controller: AIController = Depends(lambda: ai_controller),
+):
+    """Reload and synchronize session history, simultaneously checking MongoDB and Redis."""
+    user_id = current_user.get("user_id") if current_user else None
+    return controller.reload_session(session_id=session_id, user_id=user_id)

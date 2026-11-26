@@ -130,6 +130,76 @@ class ChatRepository:
             return dict(chat)
         return None
 
+    def sync_messages(
+        self,
+        chat_session_id: str,
+        user_id: str,
+        messages: List[Dict[str, Any]],
+        title: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Update or create a chat session ensuring all specified messages are stored
+
+        and deduplicated, keeping MongoDB Chat collection strictly synchronized.
+        """
+        now = datetime.now(timezone.utc)
+        existing = self.get_chat_by_id(chat_session_id, user_id=user_id)
+        if not existing:
+            default_title = title or "AI Chat Session"
+            if messages and not title:
+                first_msg = messages[0].get("human_message", "").strip()
+                if first_msg:
+                    default_title = (
+                        first_msg[:37] + "..." if len(first_msg) > 40 else first_msg
+                    )
+            return self.create_chat(
+                user_id=user_id,
+                title=default_title,
+                initial_messages=messages,
+                chat_session_id=chat_session_id,
+            )
+
+        existing_msgs = existing.get("messages", [])
+        seen_keys = set()
+        for m in existing_msgs:
+            h = m.get("human_message", "").strip()
+            a = m.get("ai_response", "").strip()
+            seen_keys.add((h, a))
+
+        merged_msgs = list(existing_msgs)
+        for m in messages:
+            h = m.get("human_message", "").strip()
+            a = m.get("ai_response", "").strip()
+            if (h, a) not in seen_keys:
+                seen_keys.add((h, a))
+                merged_msgs.append(m)
+
+        if is_mongo_available():
+            try:
+                self.collection.update_one(
+                    {"chat_session_id": chat_session_id, "user_id": user_id},
+                    {
+                        "$set": {
+                            "messages": merged_msgs,
+                            "updated_at": now,
+                        }
+                    },
+                )
+                updated = self.get_chat_by_id(chat_session_id, user_id)
+                if updated:
+                    return updated
+            except pymongo.errors.PyMongoError as e:
+                logger.warning(
+                    f"MongoDB sync_messages failed ({e}), using memory fallback."
+                )
+
+        chat = self._memory_chats.get(chat_session_id)
+        if chat and chat.get("user_id") == user_id:
+            chat["messages"] = merged_msgs
+            chat["updated_at"] = now
+            return dict(chat)
+
+        return existing
+
     def update_chat_title(
         self, chat_session_id: str, user_id: str, title: str
     ) -> bool:

@@ -65,6 +65,22 @@ def get_particular_chat(
 
 
 @chat_router.post(
+    "/{chat_session_id}/reload",
+    response_model=ChatSessionResponse,
+    dependencies=[
+        Depends(rate_limiter(max_requests=30, window_seconds=60, key_prefix="chat_reload"))
+    ],
+)
+def reload_chat_session(
+    chat_session_id: str,
+    current_user: Dict[str, Any] = Depends(require_auth),
+    controller: ChatController = Depends(lambda: chat_controller),
+):
+    """Explicitly reload and synchronize chat session across MongoDB and Redis simultaneously."""
+    return controller.reload_and_sync_chat(chat_session_id, current_user["user_id"])
+
+
+@chat_router.post(
     "/{chat_session_id}/message",
     response_model=ChatSessionResponse,
     status_code=status.HTTP_201_CREATED,
