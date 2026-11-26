@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, FastAPI
+from AI.routes import ai_router
 from Auth.routes import auth_router
 from Chat.routes import chat_router
 from Embedding.routes import embedding_router
@@ -38,5 +39,6 @@ app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(developer_router)
 app.include_router(embedding_router)
+app.include_router(ai_router)
 
 

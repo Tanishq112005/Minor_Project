@@ -1,0 +1,66 @@
+import logging
+from typing import Optional
+from fastapi.responses import StreamingResponse
+from AI.agent import run_agent, run_agent_stream, seed_iiit_bhagalpur_knowledge
+from AI.state import AIChatRequest, AIChatResponse, SeedKnowledgeResponse
+
+logger = logging.getLogger(__name__)
+
+
+class AIController:
+    """Class-based controller for AI agent operations and SSE streaming."""
+
+    def chat(
+        self,
+        payload: AIChatRequest,
+        default_user_name: Optional[str] = None,
+    ) -> AIChatResponse:
+        """Handle synchronous chat request returning full markdown response."""
+        uname = payload.user_name or default_user_name or "Student"
+        result = run_agent(
+            message=payload.message,
+            session_id=payload.session_id,
+            user_name=uname,
+        )
+        return AIChatResponse(
+            response=result["response"],
+            session_id=result["session_id"],
+            user_name=result["user_name"],
+            sources=result.get("sources"),
+            model=result.get("model", "google/gemini-2.0-flash-exp:free"),
+        )
+
+    def chat_stream(
+        self,
+        payload: AIChatRequest,
+        default_user_name: Optional[str] = None,
+    ) -> StreamingResponse:
+        """Handle real-time SSE (Server-Sent Events) streaming response."""
+        uname = payload.user_name or default_user_name or "Student"
+        generator = run_agent_stream(
+            message=payload.message,
+            session_id=payload.session_id,
+            user_name=uname,
+        )
+        return StreamingResponse(
+            generator,
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+                "Content-Type": "text/event-stream; charset=utf-8",
+            },
+        )
+
+    def seed_knowledge(self, force: bool = False) -> SeedKnowledgeResponse:
+        """Index IIIT Bhagalpur facts into vector database."""
+        count = seed_iiit_bhagalpur_knowledge(force=force)
+        return SeedKnowledgeResponse(
+            status="success",
+            documents_indexed=count,
+            namespace="iiit_bhagalpur",
+        )
+
+
+ai_controller = AIController()
