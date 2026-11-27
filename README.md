@@ -53,6 +53,18 @@ flowchart TD
         LangGraphAgent --> OpenRouterLLM
     end
 
+    subgraph Asynchronous Email Notification Subsystem
+        EmailProducer[Auth Email Producer]
+        EmailQueue[RabbitMQ email_queue]
+        EmailWorker[Email Consumer Worker]
+        BrevoSMTP[Brevo SMTP / Delivery Service]
+        
+        AuthMiddleware -.-> EmailProducer
+        EmailProducer -->|Publish OTP & Welcome Emails| EmailQueue
+        EmailQueue --> EmailWorker
+        EmailWorker --> BrevoSMTP
+    end
+
     subgraph Dual-Store & Asynchronous Queue
         RedisStore[(Redis Checkpointer)]
         RabbitMQ[RabbitMQ Message Broker chat_queue]
@@ -1254,12 +1266,18 @@ REDIS_PORT=6379
 REDIS_DB=0
 REDIS_PASSWORD=
 
-# RabbitMQ (Chat Turn Persistence Queue)
+# RabbitMQ (Message Broker)
 RABBITMQ_HOST=localhost
 RABBITMQ_PORT=5672
 RABBITMQ_USER=guest
 RABBITMQ_PASSWORD=guest
 RABBITMQ_CHAT_QUEUE=chat_queue
+EMAIL_QUEUE_NAME=email_queue
+
+# Brevo Email Configuration (Optional - falls back to simulated logger)
+BREVO_API_KEY=your_brevo_api_key_here
+BREVO_SENDER_EMAIL=noreply@iiitbh.ac.in
+BREVO_SENDER_NAME=IIIT Bhagalpur Mitra
 
 # Pinecone Vector Database
 PINECONE_API_KEY=your_pinecone_api_key_here
@@ -1275,19 +1293,35 @@ OPENROUTER_MODEL=meta-llama/llama-3.3-70b-instruct
 
 ## 🚀 Running the Services
 
-### 1. Start the FastAPI Gateway
+### Quick Launchers (1-Click Run Scripts)
+From the root folder `A:\Projects\Minor_Project`:
+- **Backend API Server**: Double-click `run_backend.bat` or run `.\run_backend.ps1`
+- **Chat Consumer Worker**: Double-click `run_worker.bat` or run `.\run_worker.ps1`
+- **Email Notification Worker**: Double-click `run_email_worker.bat` or run `.\run_email_worker.ps1`
+
+---
+
+### Manual Terminal Commands
+
+#### 1. Start the FastAPI Gateway
 ```powershell
 cd Backend
-& .venv\Scripts\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
+& .venv\Scripts\uvicorn.exe main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### 2. Start the Background RabbitMQ Chat Worker
+#### 2. Start the Background RabbitMQ Chat Worker
 ```powershell
 cd Backend
 & .venv\Scripts\python.exe Chat/worker.py
 ```
 
-### 3. Run FastMCP in Stdio Mode (for Claude Desktop / IDEs)
+#### 3. Start the Background RabbitMQ Email Worker
+```powershell
+cd Backend
+& .venv\Scripts\python.exe email_service/worker.py
+```
+
+#### 4. Run FastMCP in Stdio Mode (for Claude Desktop / IDEs)
 ```powershell
 cd Backend
 & .venv\Scripts\python.exe MCP/runner.py
