@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AuthShell } from '@/components/auth/auth-shell';
-import { OAuthButtons, parseJsonSafe } from '@/components/auth/oauth-buttons';
+import { OAuthButtons } from '@/components/auth/oauth-buttons';
+import { sendOtp, signupUser, verifyOtp } from '@/lib/auth-client';
 
 export function SignupForm() {
   const router = useRouter();
@@ -36,27 +37,8 @@ export function SignupForm() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth/send-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, purpose: 'signup' }),
-      });
-
-      const data = await parseJsonSafe(res);
-
-      if (!res.ok) {
-        const message =
-          (typeof data?.error === 'string' && data.error) ||
-          (typeof data?.detail === 'string' && data.detail) ||
-          'Failed to send OTP';
-        throw new Error(message);
-      }
-
-      const baseMessage =
-        typeof data?.message === 'string'
-          ? data.message
-          : 'Verification OTP sent to your email.';
-      setSuccess(baseMessage);
+      const data = await sendOtp(email, 'signup');
+      setSuccess(data.message || 'Verification OTP sent to your email.');
       setOtpSent(true);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Something went wrong';
@@ -78,37 +60,8 @@ export function SignupForm() {
     setLoading(true);
 
     try {
-      const verifyRes = await fetch('/api/auth/verify-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, otp }),
-      });
-
-      const verifyData = await parseJsonSafe(verifyRes);
-
-      if (!verifyRes.ok) {
-        const message =
-          (typeof verifyData?.error === 'string' && verifyData.error) ||
-          (typeof verifyData?.detail === 'string' && verifyData.detail) ||
-          'Failed to verify OTP';
-        throw new Error(message);
-      }
-
-      const signupRes = await fetch('/api/auth/signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: fullname, email, password }),
-      });
-
-      const signupData = await parseJsonSafe(signupRes);
-
-      if (!signupRes.ok) {
-        const message =
-          (typeof signupData?.error === 'string' && signupData.error) ||
-          (typeof signupData?.detail === 'string' && signupData.detail) ||
-          'Failed to create account';
-        throw new Error(message);
-      }
+      await verifyOtp(email, otp);
+      await signupUser(fullname, email, password);
 
       setSuccess('Account created and verified! Redirecting...');
       setTimeout(() => {

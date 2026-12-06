@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AuthShell } from '@/components/auth/auth-shell';
-import { parseJsonSafe } from '@/components/auth/oauth-buttons';
+import { forgotPassword, resetPassword } from '@/lib/auth-client';
 
 export function ForgotPasswordForm() {
   const router = useRouter();
@@ -34,25 +34,8 @@ export function ForgotPasswordForm() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = await parseJsonSafe(res);
-
-      if (!res.ok) {
-        const message =
-          (typeof data?.error === 'string' && data.error) ||
-          'Failed to send password reset OTP';
-        throw new Error(message);
-      }
-
-      setSuccess(
-        typeof data?.message === 'string'
-          ? data.message
-          : 'Password reset OTP sent to your email.'
-      );
+      const data = await forgotPassword(email);
+      setSuccess(data.message || 'Password reset OTP sent to your email.');
       setOtpSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
@@ -73,19 +56,7 @@ export function ForgotPasswordForm() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, otp, new_password: newPassword }),
-      });
-      const data = await parseJsonSafe(res);
-
-      if (!res.ok) {
-        const message =
-          (typeof data?.error === 'string' && data.error) ||
-          'Failed to reset password';
-        throw new Error(message);
-      }
+      await resetPassword(email, otp, newPassword);
 
       setSuccess('Password reset successfully! Redirecting to login...');
       setTimeout(() => {

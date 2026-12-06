@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AuthShell } from '@/components/auth/auth-shell';
-import { OAuthButtons, parseJsonSafe } from '@/components/auth/oauth-buttons';
+import { OAuthButtons } from '@/components/auth/oauth-buttons';
+import { loginUser } from '@/lib/auth-client';
 
 export function LoginForm() {
   const router = useRouter();
@@ -32,21 +33,7 @@ export function LoginForm() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const data = await parseJsonSafe(res);
-
-      if (!res.ok) {
-        const message =
-          (typeof data?.error === 'string' && data.error) ||
-          (typeof data?.detail === 'string' && data.detail) ||
-          'Invalid email or password';
-        throw new Error(message);
-      }
+      await loginUser(email, password);
 
       setSuccess('Logged in successfully! Redirecting...');
       setTimeout(() => {

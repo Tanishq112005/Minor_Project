@@ -5,15 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { GitHubIcon, GoogleIcon } from '@/components/auth/social-icons';
 
-export async function parseJsonSafe(
-  res: Response
-): Promise<Record<string, unknown> | null> {
-  const contentType = res.headers.get('content-type') ?? '';
-  if (!contentType.includes('application/json')) {
-    return null;
-  }
-  return res.json() as Promise<Record<string, unknown>>;
-}
+export { parseJsonSafe } from '@/lib/auth-client';
 
 interface OAuthButtonsProps {
   disabled?: boolean;
