@@ -51,3 +51,18 @@ class SeedKnowledgeResponse(BaseModel):
     status: str
     documents_indexed: int
     namespace: str
+
+
+class TTSRequest(BaseModel):
+    """Input payload for ElevenLabs text-to-speech synthesis."""
+
+    text: str = Field(..., min_length=1, max_length=5000, description="Text to convert to speech")
+    voice_id: Optional[str] = Field(None, description="Optional ElevenLabs voice ID override")
+    model_id: Optional[str] = Field(None, description="Optional ElevenLabs model ID override")
+
+
+class STTResponse(BaseModel):
+    """Output payload for ElevenLabs speech-to-text transcription."""
+
+    text: str = Field(..., description="Transcribed text from audio")
+    language_code: Optional[str] = Field(None, description="Detected or specified language code")

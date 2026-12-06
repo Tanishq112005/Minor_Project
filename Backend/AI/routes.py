@@ -1,8 +1,11 @@
 from typing import Any, Dict, Optional
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
+from AI.anam import AnamSessionResponse, create_anam_session_token
 from AI.controller import AIController, ai_controller
-from AI.state import AIChatRequest, AIChatResponse, SeedKnowledgeResponse
+from AI.state import AIChatRequest, AIChatResponse, SeedKnowledgeResponse, STTResponse, TTSRequest
+from AI.stt import transcribe_elevenlabs_stt
+from AI.tts import stream_elevenlabs_tts
 from Chat.schemas import ChatSessionResponse
 from middleware.auth_middleware import optional_auth
 from middleware.rate_limiter import rate_limiter
@@ -121,3 +124,55 @@ def reload_ai_session(
     """Reload and synchronize session history, simultaneously checking MongoDB and Redis."""
     user_id = current_user.get("user_id") if current_user else None
     return controller.reload_session(session_id=session_id, user_id=user_id)
+
+
+@ai_router.post(
+    "/tts",
+    response_class=StreamingResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(rate_limiter(max_requests=30, window_seconds=60, key_prefix="ai_tts"))
+    ],
+)
+def text_to_speech(
+    payload: TTSRequest,
+    current_user: Optional[Dict[str, Any]] = Depends(optional_auth),
+):
+    """Convert text to speech using ElevenLabs and stream audio/mpeg."""
+    return stream_elevenlabs_tts(
+        text=payload.text,
+        voice_id=payload.voice_id,
+        model_id=payload.model_id,
+    )
+
+
+@ai_router.post(
+    "/stt",
+    response_model=STTResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(rate_limiter(max_requests=30, window_seconds=60, key_prefix="ai_stt"))
+    ],
+)
+def speech_to_text(
+    file: UploadFile = File(..., description="Audio file to transcribe (e.g. webm, wav, mp3)"),
+    language_code: Optional[str] = Form(None, description="Optional ISO language code (e.g. en, hi)"),
+    current_user: Optional[Dict[str, Any]] = Depends(optional_auth),
+):
+    """Transcribe speech to text using ElevenLabs Scribe."""
+    return transcribe_elevenlabs_stt(file=file, language_code=language_code)
+
+
+@ai_router.post(
+    "/anam-session",
+    response_model=AnamSessionResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(rate_limiter(max_requests=20, window_seconds=60, key_prefix="ai_anam"))
+    ],
+)
+def get_anam_session(
+    current_user: Optional[Dict[str, Any]] = Depends(optional_auth),
+):
+    """Create a short-lived Anam AI session token for synchronized avatar streaming."""
+    return create_anam_session_token()
