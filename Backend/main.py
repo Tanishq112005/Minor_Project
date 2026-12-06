@@ -1,4 +1,6 @@
+import os
 from fastapi import APIRouter, Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from AI.routes import ai_router
 from Auth.routes import auth_router
 from Chat.routes import chat_router
@@ -11,7 +13,22 @@ from middleware.rate_limiter import rate_limiter
 from Vector_DB.routes import vector_db_router
 
 app = FastAPI()
+
+cors_origins_env = os.getenv(
+    "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+)
+cors_origins = [
+    origin.strip() for origin in cors_origins_env.split(",") if origin.strip()
+]
+
 app.add_middleware(AuthMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 health_router = APIRouter()
 developer_router = APIRouter(prefix="/developer", tags=["developer"])

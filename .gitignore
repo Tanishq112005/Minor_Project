@@ -13,6 +13,15 @@ env/
 
 # Environment variables
 .env
+.env.*
+!.env.example
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
 
 # Testing & Caches
 .pytest_cache/
