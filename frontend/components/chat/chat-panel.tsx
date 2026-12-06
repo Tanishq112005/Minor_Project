@@ -7,6 +7,7 @@ import {
   Check,
   Copy,
   Loader2,
+  MessageSquareText,
   Mic,
   MicOff,
   RefreshCw,
@@ -30,6 +31,8 @@ interface ChatPanelProps {
   isSyncingSession: boolean;
   isThinking: boolean;
   isSpeaking?: boolean;
+  chatMode?: 'voice' | 'text';
+  onChatModeChange?: (mode: 'voice' | 'text') => void;
   isCreatingChat: boolean;
   isListening: boolean;
   isTranscribing: boolean;
@@ -53,6 +56,8 @@ export function ChatPanel({
   isSyncingSession,
   isThinking,
   isSpeaking = false,
+  chatMode = 'voice',
+  onChatModeChange,
   isCreatingChat,
   isListening,
   isTranscribing,
@@ -97,12 +102,47 @@ export function ChatPanel({
   return (
     <aside className="flex h-full min-h-0 flex-col border-t lg:border-t-0 lg:border-l border-border/60 bg-background">
       {/* Clean Minimal Header */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border/60 px-4">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-4">
         <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">
           {activeSession.title || 'New Conversation'}
         </h1>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {onChatModeChange && (
+            <div
+              className="inline-flex items-center rounded-full border border-border/80 bg-muted/50 p-0.5 text-[11px] font-medium"
+              role="group"
+              aria-label="Chat interaction mode"
+            >
+              <button
+                type="button"
+                onClick={() => onChatModeChange('text')}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-all ${
+                  chatMode === 'text'
+                    ? 'bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+                title="Written text chat mode (silent replies)"
+              >
+                <MessageSquareText className="h-3 w-3" />
+                <span>Text</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChatModeChange('voice')}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-all ${
+                  chatMode === 'voice'
+                    ? 'bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+                title="Voice + live avatar mode"
+              >
+                <Volume2 className="h-3 w-3" />
+                <span>Voice</span>
+              </button>
+            </div>
+          )}
+
           {isLoadingSession && (
             <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
           )}
@@ -141,7 +181,7 @@ export function ChatPanel({
         )}
 
         {activeSession.messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center px-2 text-center">
+          <div className="flex min-h-full flex-col items-center justify-center px-2 py-4 text-center">
             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white p-1 shadow-xs ring-1 ring-border">
               <Image
                 src="/images/iiitbh-logo.png"
@@ -155,8 +195,8 @@ export function ChatPanel({
               How can I help you today?
             </h2>
             <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Ask anything about IIIT Bhagalpur academics, campus life, notices,
-              or speak using the mic below.
+              Type your question below or use the microphone to ask anything
+              about IIIT Bhagalpur.
             </p>
 
             <div className="mt-6 grid w-full max-w-sm gap-2">
@@ -282,8 +322,8 @@ export function ChatPanel({
       </div>
 
       {/* Simple, Clean ChatGPT-style Composer */}
-      <div className="shrink-0 px-4 pb-3 pt-2">
-        <div className="rounded-2xl border border-border/90 bg-muted/30 px-3.5 py-2.5 shadow-xs transition-all focus-within:border-foreground/25 focus-within:bg-background focus-within:shadow-sm">
+      <div className="shrink-0 border-t border-border/50 bg-background/95 px-4 pb-3 pt-2.5">
+        <div className="rounded-2xl border border-border bg-card px-3.5 py-2.5 shadow-sm transition-all focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -300,7 +340,9 @@ export function ChatPanel({
                 ? 'Listening... tap mic to stop'
                 : isTranscribing
                 ? 'Transcribing speech...'
-                : 'Message IIITBH Assistant...'
+                : chatMode === 'text'
+                ? 'Write a message (text mode)...'
+                : 'Write a message or tap mic to speak...'
             }
             className="max-h-[150px] w-full resize-none bg-transparent py-1 text-[14.5px] leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
@@ -311,6 +353,8 @@ export function ChatPanel({
                 ? 'Recording audio...'
                 : isTranscribing
                 ? 'Converting speech to text...'
+                : chatMode === 'text'
+                ? 'Text mode · Enter to send'
                 : 'Enter to send · Shift+Enter for new line'}
             </span>
 
@@ -335,26 +379,32 @@ export function ChatPanel({
                 )}
               </button>
 
-              {(isThinking || isSpeaking) && onStopSpeaking ? (
+              {(isThinking || isSpeaking) && onStopSpeaking && (
                 <button
                   type="button"
                   onClick={onStopSpeaking}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-500 text-white shadow-sm transition-all hover:bg-rose-600 active:scale-95"
+                  className="inline-flex h-8 items-center gap-1 rounded-full bg-rose-500 px-2.5 text-xs font-medium text-white shadow-sm transition-all hover:bg-rose-600 active:scale-95"
                   title="Stop avatar response"
                 >
-                  <Square className="h-3.5 w-3.5 fill-current" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onSend()}
-                  disabled={!canSend}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background transition-all hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-60"
-                  title="Send message"
-                >
-                  <ArrowUp className="h-4 w-4" />
+                  <Square className="h-3 w-3 fill-current" />
+                  <span>Stop</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => onSend()}
+                disabled={!canSend}
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-foreground px-3 text-xs font-medium text-background transition-all hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-60"
+                title="Send message"
+              >
+                {isThinking ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ArrowUp className="h-3.5 w-3.5" />
+                )}
+                <span>Send</span>
+              </button>
             </div>
           </div>
         </div>
