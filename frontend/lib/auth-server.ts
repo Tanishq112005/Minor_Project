@@ -107,6 +107,38 @@ export async function proxyBackendJson(
   }
 }
 
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken?: string;
+  tokenType: string;
+}
+
+export interface RefreshAuthResult {
+  ok: boolean;
+  status: number;
+  tokens?: AuthTokens;
+  data: Record<string, unknown>;
+}
+
+export interface AuthenticatedProxyResult extends BackendProxyResult {
+  refreshedTokens?: AuthTokens;
+  shouldClearCookies?: boolean;
+}
+
+export async function parseRequestJson(
+  request: Request
+): Promise<Record<string, unknown> | null> {
+  try {
+    const parsed: unknown = await request.json();
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function setAuthCookies(
   res: NextResponse,
   accessToken?: string,
@@ -129,6 +161,121 @@ export function setAuthCookies(
 export function clearAuthCookies(res: NextResponse) {
   res.cookies.set(ACCESS_TOKEN_COOKIE, '', { ...COOKIE_BASE_OPTIONS, maxAge: 0 });
   res.cookies.set(REFRESH_TOKEN_COOKIE, '', { ...COOKIE_BASE_OPTIONS, maxAge: 0 });
+}
+
+export function applyAuthCookiesFromResult(
+  res: NextResponse,
+  result: Pick<AuthenticatedProxyResult, 'refreshedTokens' | 'shouldClearCookies'>
+) {
+  if (result.refreshedTokens) {
+    setAuthCookies(
+      res,
+      result.refreshedTokens.accessToken,
+      result.refreshedTokens.refreshToken
+    );
+  } else if (result.shouldClearCookies) {
+    clearAuthCookies(res);
+  }
+}
+
+export async function refreshAuthTokens(
+  refreshToken: string
+): Promise<RefreshAuthResult> {
+  const refreshRes = await proxyBackendJson('/auth/refresh-token', {
+    method: 'POST',
+    body: { refresh_token: refreshToken },
+    fallbackError: 'Unable to refresh session',
+  });
+
+  if (!refreshRes.ok || typeof refreshRes.data.access_token !== 'string') {
+    return {
+      ok: false,
+      status: refreshRes.ok ? 401 : refreshRes.status,
+      data: refreshRes.ok
+        ? { error: 'Invalid token refresh response' }
+        : refreshRes.data,
+    };
+  }
+
+  const nextRefresh =
+    typeof refreshRes.data.refresh_token === 'string'
+      ? refreshRes.data.refresh_token
+      : refreshToken;
+  const tokenType =
+    typeof refreshRes.data.token_type === 'string'
+      ? refreshRes.data.token_type
+      : 'bearer';
+
+  return {
+    ok: true,
+    status: refreshRes.status,
+    tokens: {
+      accessToken: refreshRes.data.access_token,
+      refreshToken: nextRefresh,
+      tokenType,
+    },
+    data: refreshRes.data,
+  };
+}
+
+export async function proxyAuthenticatedJson(
+  path: string,
+  options: {
+    method?: string;
+    body?: unknown;
+    fallbackError?: string;
+  } = {}
+): Promise<AuthenticatedProxyResult> {
+  const { accessToken, refreshToken } = await getStoredTokens();
+
+  if (!accessToken && !refreshToken) {
+    return {
+      ok: false,
+      status: 401,
+      data: { error: 'Not authenticated' },
+      shouldClearCookies: false,
+    };
+  }
+
+  if (accessToken) {
+    const primaryRes = await proxyBackendJson(path, {
+      ...options,
+      token: accessToken,
+    });
+    if (primaryRes.ok || primaryRes.status !== 401) {
+      return primaryRes;
+    }
+  }
+
+  if (!refreshToken) {
+    return {
+      ok: false,
+      status: 401,
+      data: { error: 'Session expired' },
+      shouldClearCookies: true,
+    };
+  }
+
+  const refreshResult = await refreshAuthTokens(refreshToken);
+  if (!refreshResult.ok || !refreshResult.tokens) {
+    return {
+      ok: false,
+      status: 401,
+      data: refreshResult.data,
+      shouldClearCookies: true,
+    };
+  }
+
+  const retryRes = await proxyBackendJson(path, {
+    ...options,
+    token: refreshResult.tokens.accessToken,
+  });
+
+  return {
+    ...retryRes,
+    refreshedTokens: refreshResult.tokens,
+    shouldClearCookies: !retryRes.ok && retryRes.status === 401,
+  };
 }
 
 export async function forwardAuthSessionResponse(
@@ -171,7 +318,13 @@ export async function forwardSimplePost(
   backendPath: string,
   fallbackError: string
 ): Promise<NextResponse> {
-  const body = await request.json();
+  const body = await parseRequestJson(request);
+  if (!body) {
+    return NextResponse.json(
+      { error: 'Invalid JSON request body' },
+      { status: 400 }
+    );
+  }
   const result = await proxyBackendJson(backendPath, {
     method: 'POST',
     body,

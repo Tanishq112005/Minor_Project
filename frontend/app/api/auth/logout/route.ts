@@ -2,21 +2,23 @@ import { NextResponse } from 'next/server';
 import {
   clearAuthCookies,
   getStoredTokens,
-  proxyBackendJson,
+  proxyAuthenticatedJson,
 } from '@/lib/auth-server';
 
 export async function POST() {
-  const { accessToken } = await getStoredTokens();
+  const { accessToken, refreshToken } = await getStoredTokens();
 
-  if (accessToken) {
-    await proxyBackendJson('/auth/logout', {
+  if (accessToken || refreshToken) {
+    await proxyAuthenticatedJson('/auth/logout', {
       method: 'POST',
-      token: accessToken,
       fallbackError: 'Logout failed',
     });
   }
 
-  const response = NextResponse.json({ message: 'Logged out successfully.' });
+  const response = NextResponse.json({
+    message: 'Logged out successfully.',
+    status: 'success',
+  });
   clearAuthCookies(response);
   return response;
 }
