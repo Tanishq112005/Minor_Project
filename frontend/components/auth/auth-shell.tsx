@@ -43,7 +43,7 @@ export function AuthShell({
         <div className="absolute inset-0 bg-[#011844]/30" />
       </div>
 
-      <Card className="relative z-10 w-full max-w-4xl overflow-hidden border border-white/15 bg-card/98 p-0 shadow-2xl backdrop-blur-md md:grid md:grid-cols-5">
+      <Card className="relative z-10 w-full max-w-4xl overflow-hidden border border-white/15 bg-card/98 p-0 shadow-2xl backdrop-blur-md md:grid md:min-h-[560px] md:grid-cols-5">
         <div className="relative hidden flex-col justify-between overflow-hidden bg-[#011844] p-8 text-white md:col-span-2 md:flex">
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <Image

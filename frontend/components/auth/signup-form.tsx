@@ -117,16 +117,24 @@ export function SignupForm() {
       success={success}
     >
       {otpSent ? (
-        <>
+        <div className="space-y-5">
+          <div className="rounded-lg border border-border bg-muted/50 px-3.5 py-2.5 text-xs text-muted-foreground">
+            Verification code sent to{' '}
+            <span className="font-medium text-foreground">{email}</span>
+          </div>
+
           <form onSubmit={handleVerifyOtp} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="otp">OTP Code</Label>
               <Input
                 type="text"
                 id="otp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 placeholder="Enter 6-digit code"
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
+                className="h-11 tracking-widest text-base"
                 disabled={loading}
               />
             </div>
@@ -136,7 +144,7 @@ export function SignupForm() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-muted-foreground">
+          <p className="text-center text-sm text-muted-foreground">
             Need to change your email?{' '}
             <button
               type="button"
@@ -151,7 +159,7 @@ export function SignupForm() {
               Go back
             </button>
           </p>
-        </>
+        </div>
       ) : (
         <>
           <form onSubmit={handleSendOtp} className="space-y-4">

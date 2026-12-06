@@ -10,7 +10,6 @@ import {
   PanelLeftClose,
   Pencil,
   Search,
-  Settings,
   SquarePen,
   Trash2,
   X,
@@ -342,14 +341,10 @@ export function ChatSidebar({
         )}
       </div>
 
-      {/* Bottom User Profile / Account Link */}
+      {/* Bottom User Profile */}
       {user && (
         <div className="shrink-0 border-t border-border/60 p-2.5">
-          <Link
-            href="/account"
-            className="flex items-center gap-2.5 rounded-xl px-2 py-2 hover:bg-muted/80 transition-colors"
-            title="Manage account"
-          >
+          <div className="flex items-center gap-2.5 rounded-xl px-2 py-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background">
               {getInitials(user.name)}
             </div>
@@ -361,8 +356,7 @@ export function ChatSidebar({
                 {user.email}
               </p>
             </div>
-            <Settings className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          </Link>
+          </div>
         </div>
       )}
     </div>
