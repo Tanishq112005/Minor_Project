@@ -1579,20 +1579,39 @@ export function BentoChatUI() {
 
   if (!isAuthChecked || !user) {
     return (
-      <div className="flex h-dvh w-full flex-col items-center justify-center gap-4 bg-background text-foreground">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white p-1 shadow-md ring-1 ring-border">
+      <div className="relative flex h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#011844] px-4 text-white">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <Image
-            src="/images/iiitbh-logo.png"
-            alt="IIIT Bhagalpur"
-            width={48}
-            height={48}
-            className="h-12 w-12 rounded-full object-contain"
+            src="/images/iiitbh-pyramid-campus.jpg"
+            alt="IIIT Bhagalpur Campus"
+            fill
             priority
+            sizes="100vw"
+            className="object-cover object-center blur-[2px] brightness-[0.8]"
           />
+          <div className="absolute inset-0 bg-[#011844]/50" />
         </div>
-        <p className="text-sm text-muted-foreground">
-          Checking session and opening IIIT Bhagalpur Assistant...
-        </p>
+
+        <div className="relative z-10 flex flex-col items-center gap-5 text-center">
+          <div className="flex h-36 w-36 sm:h-44 sm:w-44 items-center justify-center rounded-full bg-white p-2 shadow-2xl ring-4 ring-amber-300/60">
+            <Image
+              src="/images/iiitbh-logo.png"
+              alt="IIIT Bhagalpur"
+              width={160}
+              height={160}
+              className="h-32 w-32 sm:h-40 sm:w-40 rounded-full object-contain"
+              priority
+            />
+          </div>
+          <div className="space-y-1.5 drop-shadow-sm">
+            <h1 className="font-serif text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+              IIIT Bhagalpur
+            </h1>
+            <p className="text-sm text-slate-200">
+              Checking session and opening IIIT Bhagalpur Assistant...
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
