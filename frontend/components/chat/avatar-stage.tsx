@@ -74,12 +74,10 @@ export function AvatarStage({
   onToggleTheme,
 }: AvatarStageProps) {
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setImgFailed(false);
-  }, [selectedPreset.id]);
+  const imgFailed = failedImageUrl === selectedPreset.imageUrl;
 
   useEffect(() => {
     if (!presetMenuOpen) return;
@@ -184,11 +182,14 @@ export function AvatarStage({
               title="Switch AI Avatar Presenter"
             >
               {!imgFailed ? (
-                <img
+                <Image
                   src={selectedPreset.imageUrl}
                   alt={selectedPreset.name}
+                  width={20}
+                  height={20}
+                  unoptimized
                   referrerPolicy="no-referrer"
-                  onError={() => setImgFailed(true)}
+                  onError={() => setFailedImageUrl(selectedPreset.imageUrl)}
                   className="h-5 w-5 rounded-full object-cover object-top ring-1 ring-border"
                 />
               ) : (
@@ -222,9 +223,12 @@ export function AvatarStage({
                             : 'hover:bg-muted/80 text-foreground/90'
                         }`}
                       >
-                        <img
+                        <Image
                           src={preset.imageUrl}
                           alt={preset.name}
+                          width={36}
+                          height={36}
+                          unoptimized
                           referrerPolicy="no-referrer"
                           className="h-9 w-9 shrink-0 rounded-full object-cover object-top ring-1 ring-border"
                         />
@@ -339,12 +343,15 @@ export function AvatarStage({
           >
             {/* Photorealistic Poster / Standby Portrait Layer */}
             {!imgFailed ? (
-              <img
+              <Image
                 src={selectedPreset.imageUrl}
                 alt={selectedPreset.name}
+                fill
+                unoptimized
+                sizes="(max-width: 1024px) 100vw, 672px"
                 referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className={`absolute inset-0 h-full w-full object-cover object-top transition-all duration-700 ${
+                onError={() => setFailedImageUrl(selectedPreset.imageUrl)}
+                className={`object-cover object-top transition-all duration-700 ${
                   anamConnected && isVideoReady
                     ? 'opacity-0 scale-100'
                     : isSpeaking && !isAvatarPaused

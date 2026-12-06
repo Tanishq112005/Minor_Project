@@ -13,8 +13,9 @@ import {
   AnamEvent,
   createClient,
   type AnamClient,
-  type TalkMessageStream,
 } from '@anam-ai/js-sdk';
+
+type TalkStream = ReturnType<AnamClient['createTalkMessageStream']>;
 import { AvatarStage } from '@/components/chat/avatar-stage';
 import { ChatPanel } from '@/components/chat/chat-panel';
 import { ChatSidebar, type ChatSession } from '@/components/chat/chat-sidebar';
@@ -120,7 +121,7 @@ export function BentoChatUI() {
   const audioChunksRef = useRef<Blob[]>([]);
   const anamClientRef = useRef<AnamClient | null>(null);
   const anamAutoStartedRef = useRef(false);
-  const activeTalkStreamRef = useRef<TalkMessageStream | null>(null);
+  const activeTalkStreamRef = useRef<TalkStream | null>(null);
   const streamAbortControllerRef = useRef<AbortController | null>(null);
   const cueChannelOpenRef = useRef(false);
   const isPausedRef = useRef(false);
@@ -145,13 +146,6 @@ export function BentoChatUI() {
   useEffect(() => {
     if (localStorage.getItem('theme') === 'dark') {
       document.documentElement.classList.add('dark');
-    }
-    const savedPreset = localStorage.getItem('mitra_avatar_preset');
-    if (
-      savedPreset &&
-      DEFAULT_AVATAR_PRESETS.some((p) => p.id === savedPreset)
-    ) {
-      setSelectedPresetId(savedPreset);
     }
   }, []);
 
@@ -626,7 +620,13 @@ export function BentoChatUI() {
 
   useEffect(() => {
     if (isAuthChecked && user) {
-      fetchAvatarPresets().then(setAvatarPresets);
+      fetchAvatarPresets().then((presets) => {
+        setAvatarPresets(presets);
+        const savedPreset = localStorage.getItem('mitra_avatar_preset');
+        if (savedPreset && presets.some((p) => p.id === savedPreset)) {
+          setSelectedPresetId(savedPreset);
+        }
+      });
     }
   }, [isAuthChecked, user]);
 
