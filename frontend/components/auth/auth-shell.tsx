@@ -38,9 +38,9 @@ export function AuthShell({
           fill
           priority
           sizes="100vw"
-          className="object-cover object-center scale-105 blur-[5px] brightness-[0.72]"
+          className="object-cover object-center blur-[2px] brightness-[0.88]"
         />
-        <div className="absolute inset-0 bg-[#011844]/45" />
+        <div className="absolute inset-0 bg-[#011844]/30" />
       </div>
 
       <Card className="relative z-10 w-full max-w-4xl overflow-hidden border border-white/15 bg-card/98 p-0 shadow-2xl backdrop-blur-md md:grid md:grid-cols-5">

@@ -133,7 +133,7 @@ export default function Home() {
       </header>
 
       <main className="flex-1">
-        {/* Hero Section with Blurred IIIT Bhagalpur Library Background */}
+        {/* Hero Section with Clear IIIT Bhagalpur Library Background */}
         <section className="relative overflow-hidden border-b border-border/60 bg-[#011844]">
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <Image
@@ -142,10 +142,10 @@ export default function Home() {
               fill
               priority
               sizes="100vw"
-              className="object-cover object-center scale-105 blur-[3px] brightness-[0.82] saturate-115"
+              className="object-cover object-center contrast-[1.04] saturate-110"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#011844]/80 via-[#011844]/40 to-[#011844]/50" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#011844]/70 via-transparent to-[#011844]/30" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#011844]/80 via-[#011844]/35 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#011844]/45 via-transparent to-transparent" />
           </div>
 
           <div className="relative z-10 mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-12 lg:items-center">
@@ -488,9 +488,9 @@ export default function Home() {
                   alt="IIIT Bhagalpur Twilight Campus Backdrop"
                   fill
                   sizes="100vw"
-                  className="object-cover object-center scale-105 blur-[4px] brightness-[0.68]"
+                  className="object-cover object-center blur-[1.5px] brightness-[0.85]"
                 />
-                <div className="absolute inset-0 bg-[#011844]/50" />
+                <div className="absolute inset-0 bg-[#011844]/35" />
               </div>
 
               <div className="relative z-10 mx-auto max-w-xl">
