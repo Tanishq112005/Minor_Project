@@ -54,6 +54,7 @@ export function NavbarAuthActions() {
         <Button
           variant="ghost"
           size="sm"
+          className="rounded-full px-3.5"
           nativeButton={false}
           render={<Link href="/account" />}
         >
@@ -63,6 +64,7 @@ export function NavbarAuthActions() {
         <Button
           variant="outline"
           size="sm"
+          className="rounded-full px-3.5"
           onClick={handleLogout}
           disabled={loggingOut}
         >
@@ -78,6 +80,7 @@ export function NavbarAuthActions() {
       <Button
         variant="ghost"
         size="sm"
+        className="rounded-full px-4"
         nativeButton={false}
         render={<Link href="/login" />}
       >
@@ -85,6 +88,7 @@ export function NavbarAuthActions() {
       </Button>
       <Button
         size="sm"
+        className="rounded-full px-4"
         nativeButton={false}
         render={<Link href="/signup" />}
       >
