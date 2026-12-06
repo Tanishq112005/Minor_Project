@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
 MONGODB_DB_NAME = os.getenv("MONGODB_DB_NAME", "minor_project_db")
 
-client = MongoClient(MONGODB_URL, serverSelectionTimeoutMS=5000)
+client = MongoClient(MONGODB_URL, serverSelectionTimeoutMS=2500)
 db = client[MONGODB_DB_NAME]
 
 user_collection = db["user"]
@@ -23,7 +23,7 @@ chat_collection = db["chat"]
 
 _mongo_available = None
 _last_mongo_check = 0.0
-_MONGO_RETRY_COOLDOWN_SECONDS = 5.0
+_MONGO_RETRY_COOLDOWN_SECONDS = 15.0
 
 
 def is_mongo_available() -> bool:
