@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { NavbarAuthActions } from "@/components/auth/navbar-auth-actions";
 import { ProtectedChatLink } from "@/components/auth/protected-chat-link";
+import { McpConnectCard } from "@/components/home/mcp-connect-card";
 
 const FEATURES = [
   {
@@ -116,6 +117,12 @@ export default function Home() {
               className="transition-colors hover:text-[#011844] dark:hover:text-foreground"
             >
               Features
+            </a>
+            <a
+              href="#mcp-server"
+              className="transition-colors hover:text-[#011844] dark:hover:text-foreground"
+            >
+              MCP Server
             </a>
             <a
               href="#how-it-works"
@@ -229,6 +236,13 @@ export default function Home() {
                   <span className="h-2 w-2 rounded-full bg-amber-400" />
                   <span>IIITBH Grounded Knowledge</span>
                 </div>
+                <a
+                  href="#mcp-server"
+                  className="flex items-center gap-2 text-amber-200 hover:text-amber-100 transition-colors"
+                >
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>MCP Server Live</span>
+                </a>
               </div>
             </div>
 
@@ -448,6 +462,49 @@ export default function Home() {
           </div>
         </section>
 
+        {/* MCP Server Integration Section (Full-Width End-to-End Blue Band) */}
+        <section
+          id="mcp-server"
+          className="relative w-full overflow-hidden border-y border-blue-400/20 bg-gradient-to-br from-[#011844] via-[#062256] to-[#0a2d6e] py-20 text-white sm:py-24"
+        >
+          {/* Subtle ambient glow */}
+          <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-amber-400/10 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-blue-400/15 blur-3xl" />
+
+          <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
+              <div className="lg:col-span-5">
+                <p className="text-xs font-semibold uppercase tracking-widest text-amber-300 font-mono">
+                  MCP Server Available
+                </p>
+                <h2 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                  Connect directly via Model Context Protocol
+                </h2>
+                <p className="mt-3 text-slate-200/90 leading-relaxed">
+                  Use our hosted IIIT Bhagalpur MCP server inside Claude,
+                  ChatGPT, Cursor, VS Code, or your own AI workflow to query
+                  verified campus knowledge in real time.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center gap-2.5 text-xs text-slate-100">
+                  <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur-xs">
+                    Stateless RAG Search
+                  </span>
+                  <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur-xs">
+                    Streamable HTTP
+                  </span>
+                  <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur-xs">
+                    No Setup Required
+                  </span>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7">
+                <McpConnectCard />
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* How It Works Section */}
         <section
           id="how-it-works"
@@ -582,6 +639,12 @@ export default function Home() {
             <ProtectedChatLink className="hover:text-amber-300 transition-colors">
               Chat
             </ProtectedChatLink>
+            <a
+              href="#mcp-server"
+              className="hover:text-amber-300 transition-colors"
+            >
+              MCP Server
+            </a>
             <a
               href="https://www.iiitbh.ac.in"
               target="_blank"
