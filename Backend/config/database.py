@@ -15,7 +15,15 @@ logger = logging.getLogger(__name__)
 MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
 MONGODB_DB_NAME = os.getenv("MONGODB_DB_NAME", "minor_project_db")
 
-client = MongoClient(MONGODB_URL, serverSelectionTimeoutMS=2500)
+_mongo_kwargs = {"serverSelectionTimeoutMS": 2500}
+if MONGODB_URL.startswith("mongodb+srv://") or "tls=true" in MONGODB_URL.lower():
+    try:
+        import certifi
+        _mongo_kwargs["tlsCAFile"] = certifi.where()
+    except ImportError:
+        pass
+
+client = MongoClient(MONGODB_URL, **_mongo_kwargs)
 db = client[MONGODB_DB_NAME]
 
 user_collection = db["user"]
