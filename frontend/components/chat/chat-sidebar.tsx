@@ -99,24 +99,29 @@ export function ChatSidebar({
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       {/* Brand & Collapse Header */}
-      <div className="flex h-14 shrink-0 items-center justify-between px-3">
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/50 px-3">
         <Link
           href="/"
-          className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-muted/70 transition-colors"
+          className="flex min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1 hover:bg-muted/70 transition-colors"
           title="Back to IIIT Bhagalpur Home"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white p-0.5 ring-1 ring-border shadow-2xs">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white p-0.5 ring-1 ring-[#011844]/15 dark:ring-border shadow-sm">
             <Image
               src="/images/iiitbh-logo.png"
               alt="IIIT Bhagalpur"
-              width={24}
-              height={24}
-              className="h-6 w-6 rounded-full object-contain"
+              width={36}
+              height={36}
+              className="h-9 w-9 rounded-full object-contain"
             />
           </span>
-          <span className="text-sm font-semibold tracking-tight text-foreground">
-            IIIT Bhagalpur
-          </span>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-[15px] font-bold tracking-tight text-[#011844] dark:text-foreground leading-tight">
+              IIIT Bhagalpur
+            </span>
+            <span className="truncate text-[10.5px] font-medium text-muted-foreground leading-tight">
+              Mitra AI Assistant
+            </span>
+          </div>
         </Link>
 
         <div className="flex items-center gap-0.5">
