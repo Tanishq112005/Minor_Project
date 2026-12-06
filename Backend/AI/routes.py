@@ -1,7 +1,13 @@
-from typing import Any, Dict, Optional
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from typing import Any, Dict, List, Optional
+from fastapi import APIRouter, Body, Depends, File, Form, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
-from AI.anam import AnamSessionResponse, create_anam_session_token
+from AI.anam import (
+    AnamAvatarPreset,
+    AnamSessionRequest,
+    AnamSessionResponse,
+    create_anam_session_token,
+    get_anam_presets,
+)
 from AI.controller import AIController, ai_controller
 from AI.state import AIChatRequest, AIChatResponse, SeedKnowledgeResponse, STTResponse, TTSRequest
 from AI.stt import transcribe_elevenlabs_stt
@@ -163,6 +169,21 @@ def speech_to_text(
     return transcribe_elevenlabs_stt(file=file, language_code=language_code)
 
 
+@ai_router.get(
+    "/anam-presets",
+    response_model=List[AnamAvatarPreset],
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(rate_limiter(max_requests=40, window_seconds=60, key_prefix="ai_anam_presets"))
+    ],
+)
+def list_anam_presets(
+    current_user: Optional[Dict[str, Any]] = Depends(optional_auth),
+):
+    """Return curated photorealistic Cara 4 avatar and expressive voice presets."""
+    return get_anam_presets()
+
+
 @ai_router.post(
     "/anam-session",
     response_model=AnamSessionResponse,
@@ -172,7 +193,16 @@ def speech_to_text(
     ],
 )
 def get_anam_session(
+    payload: Optional[AnamSessionRequest] = Body(default=None),
     current_user: Optional[Dict[str, Any]] = Depends(optional_auth),
 ):
-    """Create a short-lived Anam AI session token for synchronized avatar streaming."""
-    return create_anam_session_token()
+    """Create a short-lived Anam AI session token for synchronized Cara 4 avatar streaming."""
+    if payload is None:
+        return create_anam_session_token()
+    return create_anam_session_token(
+        avatar_id=payload.avatar_id,
+        voice_id=payload.voice_id,
+        avatar_model=payload.avatar_model,
+        expressivity=payload.expressivity,
+        preset_id=payload.preset_id,
+    )
