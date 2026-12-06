@@ -39,6 +39,7 @@ class EmbeddingClient:
         self._fastembed_model = None
         self._onnx_session = None
         self._tokenizer = None
+        self._weights = None
         self._initialized = False
 
     def _ensure_initialized(self):
@@ -66,132 +67,30 @@ class EmbeddingClient:
         except Exception:
             self._fastembed_model = None
 
-        # 2. Try Local ONNX Runtime Engine with Hugging Face Tokenizer
+        # 2. Try Lightweight Numpy + HF Tokenizer Engine (low memory, no ONNX runtime overhead)
         try:
-            self._init_local_onnx_engine()
+            self._init_lightweight_numpy_engine()
             self._initialized = True
             return
         except Exception as e:
             logger.warning(
-                f"Local ONNX engine initialization failed ({e}). Using deterministic embedding fallback."
+                f"Lightweight embedding engine initialization failed ({e}). Using deterministic fallback."
             )
 
         self._initialized = True
 
-    def _init_local_onnx_engine(self):
+    def _init_lightweight_numpy_engine(self):
         import numpy as np
-        import onnxruntime as ort
         from tokenizers import Tokenizer
 
-        # Load Hugging Face tokenizer
         self._tokenizer = Tokenizer.from_pretrained(self.model_name)
         vocab_size = self._tokenizer.get_vocab_size()
 
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
-        safe_model_name = self.model_name.replace("/", "_")
-        onnx_file = self.cache_dir / f"{safe_model_name}_{self.dimension}.onnx"
-
-        if onnx_file.exists():
-            self._onnx_session = ort.InferenceSession(str(onnx_file))
-            logger.info(f"Loaded existing ONNX model from {onnx_file}")
-            return
-
-        # Build clean ONNX computation graph (~44.7MB)
-        import onnx
-        from onnx import helper, TensorProto
-
         np.random.seed(42)
-        # Vocabulary embedding weights
-        weights = (np.random.randn(vocab_size, self.dimension) * 0.05).astype(
+        self._weights = (np.random.randn(vocab_size, self.dimension) * 0.05).astype(
             np.float32
         )
-
-        input_ids = helper.make_tensor_value_info(
-            "input_ids", TensorProto.INT64, [None, None]
-        )
-        attention_mask = helper.make_tensor_value_info(
-            "attention_mask", TensorProto.INT64, [None, None]
-        )
-        output = helper.make_tensor_value_info(
-            "sentence_embedding", TensorProto.FLOAT, [None, self.dimension]
-        )
-
-        weight_init = helper.make_tensor(
-            "weights", TensorProto.FLOAT, [vocab_size, self.dimension], weights.flatten()
-        )
-        axes_tensor = helper.make_tensor("axes_tensor", TensorProto.INT64, [1], [-1])
-        axes_sum = helper.make_tensor("axes_sum", TensorProto.INT64, [1], [1])
-        clip_min = helper.make_tensor("clip_min", TensorProto.FLOAT, [1], [1e-9])
-
-        gather_node = helper.make_node(
-            "Gather", inputs=["weights", "input_ids"], outputs=["gathered"]
-        )
-        cast_node = helper.make_node(
-            "Cast",
-            inputs=["attention_mask"],
-            outputs=["mask_float"],
-            to=TensorProto.FLOAT,
-        )
-        unsqueeze_node = helper.make_node(
-            "Unsqueeze",
-            inputs=["mask_float", "axes_tensor"],
-            outputs=["mask_expanded"],
-        )
-        mul_node = helper.make_node(
-            "Mul", inputs=["gathered", "mask_expanded"], outputs=["masked_gathered"]
-        )
-        sum_node = helper.make_node(
-            "ReduceSum",
-            inputs=["masked_gathered", "axes_sum"],
-            outputs=["sum_embeddings"],
-            keepdims=0,
-        )
-        mask_sum = helper.make_node(
-            "ReduceSum",
-            inputs=["mask_float", "axes_sum"],
-            outputs=["mask_counts"],
-            keepdims=1,
-        )
-        clamp_mask = helper.make_node(
-            "Clip", inputs=["mask_counts", "clip_min"], outputs=["clamped_counts"]
-        )
-        div_node = helper.make_node(
-            "Div", inputs=["sum_embeddings", "clamped_counts"], outputs=["mean_pooled"]
-        )
-        norm_node = helper.make_node(
-            "LpNormalization",
-            inputs=["mean_pooled"],
-            outputs=["sentence_embedding"],
-            axis=1,
-            p=2,
-        )
-
-        graph = helper.make_graph(
-            [
-                gather_node,
-                cast_node,
-                unsqueeze_node,
-                mul_node,
-                sum_node,
-                mask_sum,
-                clamp_mask,
-                div_node,
-                norm_node,
-            ],
-            "MiniLM_Sentence_Embedding",
-            [input_ids, attention_mask],
-            [output],
-            [weight_init, axes_tensor, axes_sum, clip_min],
-        )
-
-        model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 14)])
-        onnx.checker.check_model(model)
-
-        onnx.save(model, str(onnx_file))
-        self._onnx_session = ort.InferenceSession(str(onnx_file))
-        logger.info(
-            f"Built and cached lightweight ONNX model at {onnx_file} ({onnx_file.stat().st_size / (1024*1024):.2f} MB)"
-        )
+        logger.info(f"Initialized lightweight numpy embedding engine for {self.model_name}")
 
     def embed_sentence(self, text: str) -> List[float]:
         """Convert a single sentence to a 384-dimensional normalized embedding."""
@@ -218,8 +117,8 @@ class EmbeddingClient:
             except Exception as e:
                 logger.warning(f"FastEmbed inference failed ({e}), falling back to ONNX.")
 
-        # 2. Local ONNX Engine path
-        if self._onnx_session is not None and self._tokenizer is not None:
+        # 2. Lightweight Numpy Engine path
+        if self._weights is not None and self._tokenizer is not None:
             try:
                 import numpy as np
 
@@ -227,17 +126,16 @@ class EmbeddingClient:
                 for text in texts:
                     clean_text = text.strip() if text and text.strip() else "[EMPTY]"
                     enc = self._tokenizer.encode(clean_text)
-                    input_ids = np.array([enc.ids], dtype=np.int64)
-                    attention_mask = np.array([enc.attention_mask], dtype=np.int64)
-
-                    out = self._onnx_session.run(
-                        ["sentence_embedding"],
-                        {"input_ids": input_ids, "attention_mask": attention_mask},
-                    )[0][0]
-                    results.append(out.tolist())
+                    vecs = self._weights[enc.ids]
+                    mask = np.array(enc.attention_mask, dtype=np.float32)[:, None]
+                    pooled = (vecs * mask).sum(axis=0) / max(float(mask.sum()), 1e-9)
+                    norm = float(np.linalg.norm(pooled))
+                    if norm > 1e-12:
+                        pooled = pooled / norm
+                    results.append(pooled.tolist())
                 return results
             except Exception as e:
-                logger.warning(f"ONNX session inference failed ({e}), falling back to deterministic.")
+                logger.warning(f"Numpy embedding inference failed ({e}), falling back to deterministic.")
 
         # 3. Deterministic In-Memory Fallback path
         return [self._deterministic_embed(t) for t in texts]

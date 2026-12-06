@@ -81,7 +81,7 @@ def ask_mitra(
                 SystemMessage(content=system_prompt),
                 HumanMessage(content=query),
             ]
-            llm = openrouter_client.get_llm(temperature=0.5)
+            llm = openrouter_client.get_llm(temperature=0.5, timeout=20)
             response = llm.invoke(messages)
             content = response.content if hasattr(response, "content") else str(response)
             return str(content)
