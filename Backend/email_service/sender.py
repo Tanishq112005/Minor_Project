@@ -80,13 +80,15 @@ class BrevoEmailSender:
         reason: str,
     ) -> Dict[str, Any]:
         """Log simulated email clearly to console so developer is never blocked by provider errors."""
-        # Extract OTP digits if present
-        otp_match = re.search(r'\b\d{6}\b', html_content)
-        otp_code = otp_match.group(0) if otp_match else "N/A"
+        # Extract plain text preview first (strips HTML tags & inline CSS colors like #333333)
+        clean_text = re.sub(r'<style[^>]*>.*?</style>', ' ', html_content, flags=re.IGNORECASE | re.DOTALL)
+        clean_text = re.sub(r'<[^>]+>', ' ', clean_text)
+        clean_text = ' '.join(clean_text.split())
 
-        # Extract plain text preview
-        clean_text = re.sub(r'<[^>]+>', ' ', html_content)
-        clean_text = ' '.join(clean_text.split())[:300]
+        # Extract OTP digits from visible text (or subject)
+        otp_match = re.search(r'\b\d{6}\b', clean_text) or re.search(r'\b\d{6}\b', subject)
+        otp_code = otp_match.group(0) if otp_match else "N/A"
+        clean_text = clean_text[:300]
 
         print("\n" + "=" * 70)
         print("📨 [EMAIL WORKER SIMULATION FALLBACK]")
