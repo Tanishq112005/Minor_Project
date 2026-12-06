@@ -9,6 +9,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NavbarAuthActions } from "@/components/auth/navbar-auth-actions";
 
 const FEATURES = [
   {
@@ -103,14 +104,7 @@ export default function Home() {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2.5">
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/login">Login</Link>
-            </Button>
-            <Button size="sm" asChild>
-              <Link href="/signup">Sign In</Link>
-            </Button>
-          </div>
+          <NavbarAuthActions />
         </div>
       </header>
 
@@ -136,14 +130,21 @@ export default function Home() {
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Button size="lg" asChild>
-                  <Link href="/signup" className="gap-2">
-                    Get Started
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
+                <Button
+                  size="lg"
+                  nativeButton={false}
+                  render={<Link href="/signup" className="gap-2" />}
+                >
+                  Get Started
+                  <ArrowRight className="h-4 w-4" />
                 </Button>
-                <Button size="lg" variant="outline" asChild>
-                  <Link href="/login">Login to Account</Link>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link href="/login" />}
+                >
+                  Login to Account
                 </Button>
               </div>
 
@@ -290,11 +291,20 @@ export default function Home() {
                 with Mitra AI.
               </p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <Button size="lg" asChild>
-                  <Link href="/signup">Create Account</Link>
+                <Button
+                  size="lg"
+                  nativeButton={false}
+                  render={<Link href="/signup" />}
+                >
+                  Create Account
                 </Button>
-                <Button size="lg" variant="outline" asChild>
-                  <Link href="/login">Login</Link>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link href="/login" />}
+                >
+                  Login
                 </Button>
               </div>
             </div>
@@ -315,7 +325,10 @@ export default function Home() {
               Login
             </Link>
             <Link href="/signup" className="hover:text-foreground">
-              Sign In
+              Sign Up
+            </Link>
+            <Link href="/account" className="hover:text-foreground">
+              Account
             </Link>
             <Link href="/chat" className="hover:text-foreground">
               Chat

@@ -22,14 +22,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { parseJsonSafe } from '@/components/auth/oauth-buttons';
-
-interface AuthUser {
-  user_id: string;
-  name: string;
-  email: string;
-  role: string;
-}
+import { type AuthUser, getCurrentUser, logoutUser } from '@/lib/auth-client';
 
 const highlights = [
   {
@@ -61,14 +54,9 @@ export function HomeContent() {
 
     async function loadUser() {
       try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' });
-        if (!res.ok) {
-          return;
-        }
-        const data = await parseJsonSafe(res);
-        const userObj = data?.user as AuthUser | undefined;
-        if (active && userObj && typeof userObj.email === 'string') {
-          setUser(userObj);
+        const currentUser = await getCurrentUser();
+        if (active && currentUser) {
+          setUser(currentUser);
         }
       } finally {
         if (active) {
@@ -86,7 +74,7 @@ export function HomeContent() {
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      await logoutUser();
       setUser(null);
     } finally {
       setLoggingOut(false);
@@ -111,6 +99,14 @@ export function HomeContent() {
                   <UserCheck className="size-3.5" />
                   {user.name}
                 </Badge>
+                <Button
+                  variant="ghost"
+                  nativeButton={false}
+                  render={<Link href="/account" />}
+                >
+                  <ShieldCheck className="size-4" />
+                  Account
+                </Button>
                 <Button
                   variant="outline"
                   onClick={handleLogout}
@@ -168,7 +164,15 @@ export function HomeContent() {
                 </div>
                 <CardDescription>{user.email}</CardDescription>
               </CardHeader>
-              <CardContent className="flex justify-end">
+              <CardContent className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  nativeButton={false}
+                  render={<Link href="/account" />}
+                >
+                  <ShieldCheck className="size-4" />
+                  Security
+                </Button>
                 <Button
                   variant="outline"
                   onClick={handleLogout}
