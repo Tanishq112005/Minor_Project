@@ -72,7 +72,7 @@ def retrieve_context_node(state: AgentState) -> Dict[str, Any]:
     try:
         matches = pinecone_client.search_by_text(
             query_text=query,
-            top_k=4,
+            top_k=8,
             namespace=KNOWLEDGE_NAMESPACE,
         )
 
@@ -120,7 +120,7 @@ def generate_response_node(state: AgentState) -> Dict[str, Any]:
 
     if openrouter_client.is_configured():
         try:
-            llm = openrouter_client.get_llm(temperature=0.6)
+            llm = openrouter_client.get_llm(temperature=0.1)
             ai_response = llm.invoke(messages)
             content = ai_response.content if hasattr(ai_response, "content") else str(ai_response)
         except Exception as e:
@@ -280,7 +280,7 @@ async def run_agent_stream(
     # If OpenRouter is configured with a real API key, stream tokens
     if openrouter_client.is_configured():
         try:
-            llm = openrouter_client.get_llm(temperature=0.6, streaming=True)
+            llm = openrouter_client.get_llm(temperature=0.1, streaming=True)
             messages = (
                 [SystemMessage(content=system_prompt)]
                 + history_messages

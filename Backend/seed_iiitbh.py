@@ -298,6 +298,13 @@ IIITBH_FACTS: List[Dict[str, Any]] = [
         "http://tnp.iiitbh.ac.in/",
         "Over **130+ companies** visit IIIT Bhagalpur for campus recruitment and internships across software, fintech, AI/DS, and core electronics/mechatronics. Prominent recruiters include **Atlassian, Amazon, Microsoft, NVIDIA, ServiceNow, Cred, Adobe, Google, Cisco, Media.net, Razorpay, ZS Associates, Deloitte, Western Digital, Cadence, National Instruments, Intuit, Samsung, IBM, Infosys, TCS, Virtusa, Josh Technology Group, MAQ Software, Publicis Sapient, Zscaler, Groww, Nykaa, Chalo, Vassar Labs, Practo, Mitsogo, Kaar Technology**, and **Human Resocia (Japan)**.",
     ),
+    _fact(
+        "fact_placements_tpc_procedure",
+        "Training & Placement Cell (TPC) Recruitment Procedure",
+        "Placements",
+        "http://tnp.iiitbh.ac.in/",
+        "Campus placements at IIIT Bhagalpur are managed by the **Training & Placement Cell (TPC)**. Companies submit an online **Job Announcement Form (JAF)** and receive an exclusive recruiter login, followed by **Pre-Placement Talks (PPT)**, online student resume submission & shortlisting, and technical/HR interviews (hosted at IIIT Bhagalpur campus or partner venues). Companies submit final selected student lists on the same day, and TPC follows a **Single Job Offer Rule** (once placed, a student does not appear for further standard drives). Contact: **Dr. Chetan Barde** (`tnp_fic@iiitbh.ac.in`, `+91-8839603896`).",
+    ),
     # =========================================================================
     # 12. ACHIEVEMENTS
     # =========================================================================
@@ -306,7 +313,7 @@ IIITBH_FACTS: List[Dict[str, Any]] = [
         "Institutional & Student Achievements of IIIT Bhagalpur",
         "Achievements",
         "https://www.iiitbh.ac.in/about-iiitbh",
-        "Key achievements of IIIT Bhagalpur include: **Institutional:** Rapid transition to its permanent 50-acre Sabour campus (Phase-I completed 2024), NEP 2020 curriculum rollout, **ICMR/AIIMS Patna-validated COVID-19 & pneumonia diagnostic software** developed by IIIT Bhagalpur researchers, and active NIRF participation. **Student Achievements:** **Team Lazy Propagators** secured **AIR 308** (among 4,000+ teams) in **ICPC**; **Team CodeGenius** won **1st Place** at **NMIT Hacks**; multiple finalist/winning teams in **Smart India Hackathon (SIH)**, IIT (ISM) Dhanbad Hackfest, IIT Patna Hackatrack, and IISc MathWorks Minidrone Competition; GSoC selections; and **Startup Bihar** seed-funded student startups such as *Tip2Trip.com* and *Kalaa*.",
+        "Key achievements of IIIT Bhagalpur include: **Institutional:** Rapid transition to its permanent 50-acre Sabour campus (Phase-I completed 2024), NEP 2020 curriculum rollout, **ICMR/AIIMS Patna-validated COVID-19 & pneumonia diagnostic software** developed by IIIT Bhagalpur researchers, and active NIRF participation. **Student Achievements:** **Team Lazy Propagators** secured **AIR 308** (among 4,000+ teams) in **ICPC**; **Team CodeGenius** won **1st Place** at **NMIT Hacks**; multiple finalist/winning teams in **Smart India Hackathon (SIH)** (including Internal SIH 2026 hosted on **5th September 2026**), IIT (ISM) Dhanbad Hackfest, IIT Patna Hackatrack, and IISc MathWorks Minidrone Competition; GSoC selections; and **Startup Bihar** seed-funded student startups such as *Tip2Trip.com* and *Kalaa*.",
     ),
     # =========================================================================
     # 13. ADMISSIONS, FEES & SCHOLARSHIPS

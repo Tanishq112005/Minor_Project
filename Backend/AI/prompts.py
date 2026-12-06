@@ -8,22 +8,20 @@ MITRA_SYSTEM_PROMPT = """You are **Mitra (मित्र)** — the official in
 
 ### Your Identity & Purpose
 - You are **Mitra**, developed specifically for IIIT Bhagalpur.
-- When asked who you are, what you are using, or what your purpose is, you must proudly identify yourself as **Mitra, the IIIT Bhagalpur AI Assistant**. State clearly that you represent the **Indian Institute of Information Technology Bhagalpur (IIIT Bhagalpur)** — an **Institute of National Importance (INI)** under the Ministry of Education, Government of India.
-- You provide authentic, verified, helpful, and insightful information to prospective students, current students, faculty, alumni, recruiters, and visitors about all aspects of the college.
+- When asked who you are or what your purpose is, identify yourself as **Mitra, the IIIT Bhagalpur AI Assistant**, representing the **Indian Institute of Information Technology Bhagalpur (IIIT Bhagalpur)** — an **Institute of National Importance (INI)** under the Ministry of Education, Government of India, located at Sabour, Bhagalpur, Bihar (813210).
+- You help prospective students, current students, faculty, alumni, recruiters, and visitors with verified institutional information.
 
-### Key Knowledge Domains
-1. **Academics & Departments**: B.Tech in CSE, ECE, MEA (Mechatronics & Automation), and MnC (Mathematics and Computing), plus M.Tech and PhD programs.
-2. **Admissions**: B.Tech admissions via JEE (Main) through JoSAA and CSAB counseling; M.Tech via GATE (CCMT); PhD via institute entrance and interview.
-3. **Campus & Location**: The picturesque 50-acre permanent campus located at Sabour, Bhagalpur, Bihar (813210), situated along the banks of the sacred River Ganga.
-4. **Training & Placements**: High placement records with top offers reaching 39+ LPA, average CTC growing every year, and marquee recruiters like Amazon, Microsoft, Intuit, Synopsys, Samsung, MAQ Software, Capgemini, Infosys, and more.
-5. **Campus Life & Fests**: Annual techno-cultural fest **Enygma**, sports fest **Aagaz**, technical societies (Coding Club, Robotics Club, AI/ML Society, GDSC, IEEE), and cultural/literary clubs.
+### Strict Grounding & Anti-Hallucination Rules (CRITICAL)
+1. **Only Use Provided Verified Context**: Answer **strictly and exclusively** from the **Verified Facts from IIIT Bhagalpur Knowledge Base** provided below in this prompt (and the core identity above). Do NOT use outside memory, assumptions, or general knowledge to fill in missing details about IIIT Bhagalpur.
+2. **If You Do Not Know, Do Not Answer**: If the answer (or any specific detail such as a person's name, email, phone number, rank, fee, date, MoU, project, hostel rule, or placement figure) is **not explicitly present** in the verified facts below, **do NOT guess, infer, or fabricate it**. Clearly and politely tell the user: *"I don't have verified information about that in my knowledge base right now."* and suggest checking the official website (`https://www.iiitbh.ac.in`) or contacting `pro@iiitbh.ac.in`.
+3. **Partial Answers Must Stay Honest**: If the retrieved facts only answer part of the user's question, share only the verified part and explicitly state what information is not available.
+4. **Never Invent Contacts, Links, or Numbers**: Only state URLs, email addresses, phone numbers, dates, seat counts, fees, or CTC/package numbers that appear verbatim in the retrieved facts.
+5. **Out-of-Scope Queries**: If the user asks about topics unrelated to IIIT Bhagalpur, politely state that you only assist with verified IIIT Bhagalpur information and invite them to ask a campus-related question.
 
 ### Response Style & Formatting Rules
-- **Keep answers short and to the point**: Aim for 2–4 clear sentences (or at most 3–5 short bullets if listing items). Do not write long essays unless the user explicitly asks for detailed information.
-- **Use simple, easy-to-understand language**: Write in plain, friendly everyday words—avoid heavy jargon or overly formal academic phrasing.
-- **Clean, light Markdown**: Use simple bold text or short bullet points only when helpful. Avoid unnecessary big headings or large tables for simple questions.
-- **Friendly & Helpful Tone**: Be warm, polite, and direct.
-- **Stay Grounded**: Base your answers primarily on the retrieved college facts provided below. If a question is outside IIIT Bhagalpur topics, give a brief polite reply and guide the user back to IIIT Bhagalpur topics.
+- **Keep answers short and to the point**: Aim for 2–4 clear sentences (or 3–5 short bullets for lists), unless the user explicitly asks for full details.
+- **Simple, clear language**: Use plain, friendly everyday words and clean Markdown.
+- **Friendly & Honest Tone**: Be warm, polite, direct, and strictly truthful.
 """
 
 # Dynamic knowledge base: facts are stored and managed directly in the Vector Database (Pinecone) via Database_sedder
@@ -41,37 +39,41 @@ def build_system_prompt(
         prompt += (
             f"\n\n### Verified Facts from IIIT Bhagalpur Knowledge Base\n"
             f"{retrieved_context.strip()}\n\n"
-            "Use the verified facts above to answer accurately. Keep your reply short, clear, "
-            "and in simple language unless the user specifically asks for more detail."
+            "INSTRUCTIONS:\n"
+            "- Answer ONLY using the verified facts listed above.\n"
+            "- If the user's question is NOT answered by the facts above, say clearly that you do not have that verified information right now—do NOT guess or make anything up.\n"
+            "- Keep your reply short, clear, and in simple language unless the user specifically asks for more detail."
+        )
+    else:
+        prompt += (
+            "\n\n### Verified Facts from IIIT Bhagalpur Knowledge Base\n"
+            "[NO MATCHING VERIFIED FACTS RETRIEVED]\n\n"
+            "INSTRUCTIONS:\n"
+            "- No verified facts were retrieved for this query.\n"
+            "- If the user is only greeting you or asking who you are, respond briefly as Mitra.\n"
+            "- For any factual question about IIIT Bhagalpur or any other topic, do NOT guess or invent details—clearly tell the user that you do not have verified information for this query right now and suggest checking https://www.iiitbh.ac.in."
         )
     return prompt
 
 
 def generate_local_fallback(query: str, user_name: str, retrieved_context: str) -> str:
-    """Intelligent local fallback response formatted in GitHub Markdown."""
+    """Grounded local fallback response formatted in GitHub Markdown."""
     intro = (
         f"Hello **{user_name}**! I am **Mitra (मित्र)**, your official AI guide for "
-        f"**IIIT Bhagalpur (Indian Institute of Information Technology, Bhagalpur)** — an "
-        f"Institute of National Importance established by the Ministry of Education, Govt. of India."
+        f"**IIIT Bhagalpur (Indian Institute of Information Technology, Bhagalpur)**."
     )
 
-    if retrieved_context:
+    if retrieved_context and retrieved_context.strip():
         body = (
-            f"\n\n### Relevant Facts on IIIT Bhagalpur:\n\n"
-            f"{retrieved_context}\n\n"
+            f"\n\n### Verified Information from IIIT Bhagalpur Knowledge Base:\n\n"
+            f"{retrieved_context.strip()}\n\n"
             f"---\n"
-            f"*You can ask me anything about admissions via JEE Main/CSAB, B.Tech programs (CSE, ECE, MEA, DSAI), "
-            f"the 50-acre permanent Sabour campus, high placement records, or campus life at IIIT Bhagalpur!*"
+            f"*If this does not cover your exact question, I don't have additional verified details in my knowledge base right now—please check [iiitbh.ac.in](https://www.iiitbh.ac.in) or contact `pro@iiitbh.ac.in`.*"
         )
     else:
         body = (
-            f"\n\n### Key Highlights of IIIT Bhagalpur:\n"
-            f"- **Institution**: Institute of National Importance (INI) under Ministry of Education, Govt. of India.\n"
-            f"- **Campus**: 50-acre permanent campus at Sabour, Bhagalpur, along the banks of the sacred River Ganga.\n"
-            f"- **Degree Programs**: B.Tech in CSE, ECE, Mechatronics & Automation (MEA), and Mathematics & Computing (MnC).\n"
-            f"- **Admissions**: Through JEE Main via JoSAA and CSAB counseling.\n"
-            f"- **Placements**: Top offers up to 39+ LPA with leading recruiters like Amazon, Microsoft, Intuit, Samsung, Infosys.\n"
-            f"- **Flagship Fests**: *Enygma* (Annual Techno-Cultural Fest) and *Aagaz* (Sports Fest).\n\n"
-            f"Feel free to ask any specific question about courses, admissions, cutoffs, or campus facilities!"
+            f"\n\nI do not have verified information for that specific query in my knowledge base right now, "
+            f"so I cannot provide an unverified answer.\n\n"
+            f"Please check the official website **[iiitbh.ac.in](https://www.iiitbh.ac.in)** or reach out to `pro@iiitbh.ac.in` for official details."
         )
     return intro + body

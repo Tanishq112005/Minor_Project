@@ -53,7 +53,7 @@ def ask_mitra(
     try:
         matches = pinecone_client.search_by_text(
             query_text=query,
-            top_k=4,
+            top_k=8,
             namespace="iiit_bhagalpur",
         )
         for i, m in enumerate(matches):
@@ -81,7 +81,7 @@ def ask_mitra(
                 SystemMessage(content=system_prompt),
                 HumanMessage(content=query),
             ]
-            llm = openrouter_client.get_llm(temperature=0.5, timeout=20)
+            llm = openrouter_client.get_llm(temperature=0.1, timeout=20)
             response = llm.invoke(messages)
             content = response.content if hasattr(response, "content") else str(response)
             return str(content)
