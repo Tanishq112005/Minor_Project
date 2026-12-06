@@ -8,6 +8,7 @@ from AI.prompts import (
     IIIT_BHAGALPUR_KNOWLEDGE_BASE,
     MITRA_SYSTEM_PROMPT,
     build_system_prompt,
+    generate_local_fallback as _generate_local_fallback,
 )
 from AI.state import AgentState
 from Chat.chat_producer import chat_producer
@@ -137,36 +138,6 @@ def generate_response_node(state: AgentState) -> Dict[str, Any]:
         )
 
     return {"messages": [AIMessage(content=content)]}
-
-
-def _generate_local_fallback(query: str, user_name: str, retrieved_context: str) -> str:
-    """Intelligent local fallback response formatted in GitHub Markdown."""
-    intro = (
-        f"Hello **{user_name}**! I am **Mitra (मित्र)**, your official AI guide for "
-        f"**IIIT Bhagalpur (Indian Institute of Information Technology, Bhagalpur)** — an "
-        f"Institute of National Importance established by the Ministry of Education, Govt. of India."
-    )
-
-    if retrieved_context:
-        body = (
-            f"\n\n### Relevant Facts on IIIT Bhagalpur:\n\n"
-            f"{retrieved_context}\n\n"
-            f"---\n"
-            f"*You can ask me anything about admissions via JEE Main/CSAB, B.Tech programs (CSE, ECE, MEA, DSAI), "
-            f"the 50-acre permanent Sabour campus, high placement records, or campus life at IIIT Bhagalpur!*"
-        )
-    else:
-        body = (
-            f"\n\n### Key Highlights of IIIT Bhagalpur:\n"
-            f"- **Institution**: Institute of National Importance (INI) under Ministry of Education, Govt. of India.\n"
-            f"- **Campus**: 50-acre permanent campus at Sabour, Bhagalpur, along the banks of the sacred River Ganga.\n"
-            f"- **Degree Programs**: B.Tech in CSE, ECE, Mechatronics & Automation (MEA), and Mathematics & Computing (MnC).\n"
-            f"- **Admissions**: Through JEE Main via JoSAA and CSAB counseling.\n"
-            f"- **Placements**: Top offers up to 39+ LPA with leading recruiters like Amazon, Microsoft, Intuit, Samsung, Infosys.\n"
-            f"- **Flagship Fests**: *Enygma* (Annual Techno-Cultural Fest) and *Aagaz* (Sports Fest).\n\n"
-            f"Feel free to ask any specific question about courses, admissions, cutoffs, or campus facilities!"
-        )
-    return intro + body
 
 
 # Build StateGraph

@@ -1,11 +1,9 @@
 import logging
-from typing import Any, Dict, List, Optional
+from typing import List
 from fastmcp import FastMCP
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 
-from AI.agent import _generate_local_fallback
-from AI.prompts import MITRA_SYSTEM_PROMPT, build_system_prompt
-from config.embedding_client import embedding_client
+from AI.prompts import build_system_prompt, generate_local_fallback
 from config.model import openrouter_client
 from config.pinecone_client import pinecone_client
 
@@ -49,13 +47,7 @@ def ask_mitra(
     """
     uname = user_name
 
-    # 1. Embed query locally (384 dimensions)
-    try:
-        embedding_client.embed_sentence(query)
-    except Exception as e:
-        logger.debug(f"Local query embedding: {e}")
-
-    # 2. Retrieve verified institutional facts from Vector DB
+    # 1. Retrieve verified institutional facts from Vector DB (embeds query internally once)
     retrieved_facts: List[str] = []
     sources: List[str] = []
     try:
@@ -76,13 +68,13 @@ def ask_mitra(
 
     retrieved_context = "\n\n".join(retrieved_facts)
 
-    # 3. Formulate system prompt with retrieved context
+    # 2. Formulate system prompt with retrieved context
     system_prompt = build_system_prompt(
         user_name=uname,
         retrieved_context=retrieved_context,
     )
 
-    # 4. Generate response from AI model (OpenRouter / Fallback)
+    # 3. Generate response from AI model (OpenRouter / Fallback)
     if openrouter_client.is_configured():
         try:
             messages = [
@@ -95,9 +87,9 @@ def ask_mitra(
             return str(content)
         except Exception as e:
             logger.warning(f"OpenRouter invocation failed in MCP tool ({e}). Using local fallback.")
-            return _generate_local_fallback(query, uname, retrieved_context)
+            return generate_local_fallback(query, uname, retrieved_context)
     else:
-        return _generate_local_fallback(query, uname, retrieved_context)
+        return generate_local_fallback(query, uname, retrieved_context)
 
 
 # MCP Resources for ChatGPT, Claude, and Gemini to understand who Mitra is and what to ask
@@ -150,3 +142,13 @@ def resource_topics_guide() -> str:
         "- Aagaz: Annual Sports Fest\n"
         "- Coding Club, Robotics Club, AI/ML Society, GDSC, IEEE Student Branch\n"
     )
+
+
+def get_mcp_http_app(path: str = "/mcp"):
+    """Create stateless Streamable HTTP ASGI app for remote MCP clients (ChatGPT, Claude, Gemini, Cursor)."""
+    return mcp.http_app(path=path, stateless_http=True)
+
+
+def get_mcp_sse_app(path: str = "/sse"):
+    """Create legacy SSE ASGI app for older MCP clients."""
+    return mcp.http_app(path=path, transport="sse")

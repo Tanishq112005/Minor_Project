@@ -1,6 +1,8 @@
 import logging
-from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, Query, status
+import os
+import sys
+from typing import Optional
+from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, Field
 
 from MCP.server import ask_mitra, mcp
@@ -56,8 +58,11 @@ def get_mcp_status():
             "Any standard MCP client",
         ],
         "connection_modes": {
+            "streamable_http": "/mcp",
+            "sse": "/mcp-sse/sse",
             "stdio": "python -m MCP.runner",
             "rest_bridge": "/mcp/ask",
+            "chatgpt_actions_schema": "/mcp/actions-openapi.json",
         },
     }
 
@@ -117,25 +122,148 @@ def get_resource(
     }
 
 
-@mcp_router.get("/config")
-def get_client_config():
-    """Return ready-to-use configuration snippet for Claude Desktop or Cursor."""
-    import os
+def _resolve_public_base_url(request: Request) -> str:
+    """Resolve the public HTTPS/HTTP base URL behind proxies like Render."""
+    forwarded_proto = request.headers.get("x-forwarded-proto")
+    forwarded_host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if forwarded_host:
+        proto = (forwarded_proto or request.url.scheme or "https").split(",")[0].strip()
+        host = forwarded_host.split(",")[0].strip()
+        return f"{proto}://{host}".rstrip("/")
+    return str(request.base_url).rstrip("/")
 
-    python_path = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", ".venv", "Scripts", "python.exe")
-    )
+
+@mcp_router.get("/actions-openapi.json")
+def get_chatgpt_actions_openapi(request: Request):
+    """Return a clean OpenAPI 3.1.0 schema containing only Mitra MCP tools for ChatGPT Custom GPT Actions."""
+    base_url = _resolve_public_base_url(request)
+    return {
+        "openapi": "3.1.0",
+        "info": {
+            "title": "Mitra — IIIT Bhagalpur Official Assistant",
+            "version": "1.0.0",
+            "description": (
+                "Official knowledge API for IIIT Bhagalpur (admissions, B.Tech/M.Tech/PhD programs, "
+                "Sabour campus, placements, fests, and clubs)."
+            ),
+        },
+        "servers": [{"url": base_url}],
+        "paths": {
+            "/mcp/ask": {
+                "post": {
+                    "operationId": "askMitra",
+                    "summary": "Ask Mitra any question about IIIT Bhagalpur",
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["query"],
+                                    "properties": {
+                                        "query": {
+                                            "type": "string",
+                                            "description": "Question about IIIT Bhagalpur",
+                                        },
+                                        "user_name": {
+                                            "type": "string",
+                                            "default": "Student",
+                                            "description": "Optional user name",
+                                        },
+                                    },
+                                }
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Verified Markdown response from Mitra",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "status": {"type": "string"},
+                                            "query": {"type": "string"},
+                                            "response": {"type": "string"},
+                                            "tool": {"type": "string"},
+                                        },
+                                    }
+                                }
+                            },
+                        }
+                    },
+                }
+            },
+            "/mcp/resource": {
+                "get": {
+                    "operationId": "getMitraResource",
+                    "summary": "Fetch IIIT Bhagalpur overview or topics guide",
+                    "parameters": [
+                        {
+                            "name": "uri",
+                            "in": "query",
+                            "required": True,
+                            "schema": {
+                                "type": "string",
+                                "enum": ["mitra://about", "mitra://topics"],
+                            },
+                            "description": "Resource URI (mitra://about or mitra://topics)",
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "Markdown resource content",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "uri": {"type": "string"},
+                                            "content": {"type": "string"},
+                                            "mime_type": {"type": "string"},
+                                        },
+                                    }
+                                }
+                            },
+                        }
+                    },
+                }
+            },
+        },
+    }
+
+
+@mcp_router.get("/config")
+def get_client_config(request: Request):
+    """Return ready-to-use remote MCP and local stdio configuration snippets."""
+    base_url = _resolve_public_base_url(request)
     backend_path = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
     return {
+        "remote_mcp": {
+            "streamable_http_url": f"{base_url}/mcp",
+            "sse_url": f"{base_url}/mcp-sse/sse",
+            "chatgpt_actions_openapi_url": f"{base_url}/mcp/actions-openapi.json",
+            "cursor_or_mcp_client_config": {
+                "mcpServers": {
+                    "iiit_bhagalpur_mitra": {
+                        "url": f"{base_url}/mcp",
+                    }
+                }
+            },
+        },
         "claude_desktop_config": {
             "mcpServers": {
                 "iiit_bhagalpur_mitra": {
-                    "command": python_path,
+                    "command": sys.executable,
                     "args": ["-m", "MCP.runner"],
                     "cwd": backend_path,
                 }
             }
         },
-        "description": "Add this snippet to %APPDATA%/Claude/claude_desktop_config.json to attach Mitra with Claude.",
+        "description": (
+            "Use remote_mcp.streamable_http_url for remote MCP clients (Claude, Cursor, Gemini, ChatGPT MCP) "
+            "or remote_mcp.chatgpt_actions_openapi_url for ChatGPT Custom GPT Actions."
+        ),
     }
