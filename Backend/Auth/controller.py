@@ -59,7 +59,8 @@ class AuthController:
         return f"{random.randint(100000, 999999)}"
 
     def signup(self, signup_data: UserSignup) -> Dict[str, Any]:
-        existing_user = self.repo.find_by_email(signup_data.email)
+        normalized_email = signup_data.email.strip().lower()
+        existing_user = self.repo.find_by_email(normalized_email)
         if existing_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -69,7 +70,7 @@ class AuthController:
         hashed_pwd = self.hash_password(signup_data.password)
         user_doc = {
             "name": signup_data.name,
-            "email": signup_data.email,
+            "email": normalized_email,
             "role": signup_data.role,
             "hash_password": hashed_pwd,
             "access_token": None,
@@ -195,21 +196,22 @@ class AuthController:
         )
 
     def send_otp(self, otp_in: SendOtpRequest) -> MessageResponse:
-        user = self.repo.find_by_email(otp_in.email)
+        normalized_email = otp_in.email.strip().lower()
+        user = self.repo.find_by_email(normalized_email)
         user_name = user.get("name", "User") if user else "User"
 
         otp = self.generate_otp()
-        self.redis.set_otp(email=otp_in.email, otp=otp, expiry_seconds=300)
+        self.redis.set_otp(email=normalized_email, otp=otp, expiry_seconds=300)
 
         # Publish email task to RabbitMQ
         self.email.send_otp_email(
-            to_email=otp_in.email,
+            to_email=normalized_email,
             otp=otp,
             user_name=user_name,
         )
 
         return MessageResponse(
-            message=f"Verification OTP sent to {otp_in.email} successfully."
+            message=f"Verification OTP sent to {normalized_email} successfully."
         )
 
     def verify_password(
@@ -268,7 +270,8 @@ class AuthController:
         return self.send_otp(SendOtpRequest(email=forgot_data.email, purpose="password_reset"))
 
     def verify_otp(self, verify_data: VerifyOtpRequest) -> MessageResponse:
-        stored_otp = self.redis.get_otp(verify_data.email)
+        normalized_email = verify_data.email.strip().lower()
+        stored_otp = self.redis.get_otp(normalized_email)
         if not stored_otp:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -286,14 +289,15 @@ class AuthController:
     def reset_password(
         self, reset_data: ResetPasswordRequest
     ) -> MessageResponse:
-        stored_otp = self.redis.get_otp(reset_data.email)
+        normalized_email = reset_data.email.strip().lower()
+        stored_otp = self.redis.get_otp(normalized_email)
         if not stored_otp or stored_otp != reset_data.otp:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid or expired OTP",
             )
 
-        user = self.repo.find_by_email(reset_data.email)
+        user = self.repo.find_by_email(normalized_email)
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -302,7 +306,7 @@ class AuthController:
 
         new_hashed = self.hash_password(reset_data.new_password)
         self.repo.update_password(user["user_id"], new_hashed)
-        self.redis.delete_otp(reset_data.email)
+        self.redis.delete_otp(normalized_email)
 
         return MessageResponse(message="Password has been reset successfully.")
 

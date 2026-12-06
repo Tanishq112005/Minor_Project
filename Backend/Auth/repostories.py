@@ -33,16 +33,20 @@ class UserRepository:
         return user_dict
 
     def find_by_email(self, email: str) -> Optional[Dict[str, Any]]:
+        normalized = email.strip().lower()
         if is_mongo_available():
             try:
-                user = self.collection.find_one({"email": email})
+                user = self.collection.find_one({"email": normalized})
+                if not user and normalized != email:
+                    user = self.collection.find_one({"email": email})
                 if user:
                     return user
             except pymongo.errors.PyMongoError as e:
                 logger.warning(f"MongoDB unavailable ({e}), querying in-memory store.")
 
         for user in self._memory_users.values():
-            if user.get("email") == email:
+            stored_email = (user.get("email") or "").strip().lower()
+            if stored_email == normalized:
                 return user
         return None
 
