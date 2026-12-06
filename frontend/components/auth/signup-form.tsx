@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
@@ -9,21 +9,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { OAuthButtons } from '@/components/auth/oauth-buttons';
-import { sendOtp, signupUser, verifyOtp } from '@/lib/auth-client';
-
-function getSafeNextPath(): string {
-  if (typeof window === 'undefined') return '/';
-  const next = new URLSearchParams(window.location.search).get('next');
-  if (next && next.startsWith('/') && !next.startsWith('//')) {
-    return next;
-  }
-  return '/';
-}
+import {
+  getSafeNextPath,
+  sendOtp,
+  signupUser,
+  useSafeNextPath,
+  verifyOtp,
+} from '@/lib/auth-client';
 
 export function SignupForm() {
   const router = useRouter();
+  const nextPath = useSafeNextPath();
 
-  const [nextPath, setNextPath] = useState('/');
   const [fullname, setFullname] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -34,10 +31,6 @@ export function SignupForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-
-  useEffect(() => {
-    setNextPath(getSafeNextPath());
-  }, []);
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();

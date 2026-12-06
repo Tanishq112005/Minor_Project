@@ -7,6 +7,8 @@ import React, {
   useCallback,
   useSyncExternalStore,
 } from 'react';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { createClient, type AnamClient } from '@anam-ai/js-sdk';
 import { AvatarStage } from '@/components/chat/avatar-stage';
 import { ChatPanel } from '@/components/chat/chat-panel';
@@ -53,6 +55,7 @@ function getThemeSnapshot() {
 }
 
 export function BentoChatUI() {
+  const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
 
@@ -131,27 +134,19 @@ export function BentoChatUI() {
     async function initChatWorkspace() {
       setIsInitializingChats(true);
       setChatError(null);
+      let authenticatedUser: AuthUser | null = null;
 
       try {
-        const currentUser = await getCurrentUser();
+        authenticatedUser = await getCurrentUser();
         if (!active) return;
-        setUser(currentUser);
-        setIsAuthChecked(true);
 
-        if (!currentUser) {
-          const guestId = generateLocalSessionId();
-          setSessions([
-            {
-              id: guestId,
-              title: 'New Conversation',
-              messages: [],
-              isPersisted: false,
-              loaded: true,
-            },
-          ]);
-          setActiveSessionId(guestId);
+        if (!authenticatedUser) {
+          router.replace('/login?next=/chat');
           return;
         }
+
+        setUser(authenticatedUser);
+        setIsAuthChecked(true);
 
         const summaries = await listChats();
         if (!active) return;
@@ -236,6 +231,10 @@ export function BentoChatUI() {
         }
       } catch (err) {
         if (!active) return;
+        if (!authenticatedUser) {
+          router.replace('/login?next=/chat');
+          return;
+        }
         setIsAuthChecked(true);
         setChatError(
           err instanceof Error
@@ -262,7 +261,7 @@ export function BentoChatUI() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [router]);
 
   const toggleAnamAvatar = useCallback(async () => {
     setAnamError(null);
@@ -304,7 +303,7 @@ export function BentoChatUI() {
   }, [anamConnected]);
 
   useEffect(() => {
-    if (!anamAutoStartedRef.current) {
+    if (isAuthChecked && user && !anamAutoStartedRef.current) {
       anamAutoStartedRef.current = true;
       toggleAnamAvatar();
     }
@@ -322,7 +321,7 @@ export function BentoChatUI() {
         anamClientRef.current.stopStreaming().catch(() => {});
       }
     };
-  }, [toggleAnamAvatar]);
+  }, [isAuthChecked, user, toggleAnamAvatar]);
 
   // Play TTS via Anam Avatar when connected (synchronized lip-sync), else /api/ai/tts
   const playTTS = useCallback(
@@ -1069,6 +1068,26 @@ export function BentoChatUI() {
     onSelectSession: loadSession,
     onNewChat: handleNewChat,
   };
+
+  if (!isAuthChecked || !user) {
+    return (
+      <div className="flex h-dvh w-full flex-col items-center justify-center gap-4 bg-background text-foreground">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white p-1 shadow-md ring-1 ring-border">
+          <Image
+            src="/images/iiitbh-logo.png"
+            alt="IIIT Bhagalpur"
+            width={48}
+            height={48}
+            className="h-12 w-12 rounded-full object-contain"
+            priority
+          />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Checking session and opening IIIT Bhagalpur Assistant...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground font-sans antialiased">

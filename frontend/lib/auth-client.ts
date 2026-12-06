@@ -1,5 +1,22 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
+
+const emptySubscribe = () => () => {};
+
+export function getSafeNextPath(): string {
+  if (typeof window === 'undefined') return '/';
+  const next = new URLSearchParams(window.location.search).get('next');
+  if (next && next.startsWith('/') && !next.startsWith('//')) {
+    return next;
+  }
+  return '/';
+}
+
+export function useSafeNextPath(): string {
+  return useSyncExternalStore(emptySubscribe, getSafeNextPath, () => '/');
+}
+
 export interface AuthUser {
   user_id: string;
   name: string;

@@ -115,7 +115,7 @@ export function ChatSidebar({
             />
           </span>
           <span className="text-sm font-semibold tracking-tight text-foreground">
-            Mitra AI
+            IIIT Bhagalpur
           </span>
         </Link>
 

@@ -5,19 +5,24 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth-client';
 
-interface ProtectedChatLinkProps {
+interface ProtectedChatLinkProps
+  extends Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
   className?: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 export function ProtectedChatLink({
   className,
   children,
+  onClick,
+  ...props
 }: ProtectedChatLinkProps) {
   const router = useRouter();
   const [checking, setChecking] = useState(false);
 
   const handleClick = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(e);
+    if (e.defaultPrevented) return;
     e.preventDefault();
     if (checking) return;
 
@@ -35,6 +40,7 @@ export function ProtectedChatLink({
   return (
     <Link
       href="/chat"
+      {...props}
       onClick={handleClick}
       aria-busy={checking}
       className={className}
