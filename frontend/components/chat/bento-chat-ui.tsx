@@ -9,10 +9,22 @@ import React, {
 } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { createClient, type AnamClient } from '@anam-ai/js-sdk';
+import {
+  AnamEvent,
+  createClient,
+  type AnamClient,
+  type TalkMessageStream,
+} from '@anam-ai/js-sdk';
 import { AvatarStage } from '@/components/chat/avatar-stage';
 import { ChatPanel } from '@/components/chat/chat-panel';
 import { ChatSidebar, type ChatSession } from '@/components/chat/chat-sidebar';
+import {
+  DEFAULT_AVATAR_PRESETS,
+  fetchAvatarPresets,
+  sanitizeChunkForSpeech,
+  sanitizeTextForSpeech,
+  type AvatarPreset,
+} from '@/lib/avatar-presets';
 import { getCurrentUser, type AuthUser } from '@/lib/auth-client';
 import {
   createChat,
@@ -91,7 +103,16 @@ export function BentoChatUI() {
   const [sttError, setSttError] = useState<string | null>(null);
   const [anamConnected, setAnamConnected] = useState(false);
   const [isConnectingAnam, setIsConnectingAnam] = useState(false);
+  const [isVideoReady, setIsVideoReady] = useState(false);
+  const [isAvatarPaused, setIsAvatarPaused] = useState(false);
+  const [audioLevel, setAudioLevel] = useState(0);
   const [anamError, setAnamError] = useState<string | null>(null);
+  const [avatarPresets, setAvatarPresets] = useState<AvatarPreset[]>(
+    DEFAULT_AVATAR_PRESETS
+  );
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(
+    DEFAULT_AVATAR_PRESETS[0].id
+  );
 
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -99,6 +120,16 @@ export function BentoChatUI() {
   const audioChunksRef = useRef<Blob[]>([]);
   const anamClientRef = useRef<AnamClient | null>(null);
   const anamAutoStartedRef = useRef(false);
+  const activeTalkStreamRef = useRef<TalkMessageStream | null>(null);
+  const streamAbortControllerRef = useRef<AbortController | null>(null);
+  const cueChannelOpenRef = useRef(false);
+  const isPausedRef = useRef(false);
+  const isMutedRef = useRef(false);
+  const talkStreamEndedRef = useRef(true);
+  const lastAudioActiveAtRef = useRef(0);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const audioMonitorFrameRef = useRef<number | null>(null);
+  const speakingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeSession: ChatSession = sessions.find(
     (s) => s.id === activeSessionId
@@ -115,7 +146,25 @@ export function BentoChatUI() {
     if (localStorage.getItem('theme') === 'dark') {
       document.documentElement.classList.add('dark');
     }
+    const savedPreset = localStorage.getItem('mitra_avatar_preset');
+    if (
+      savedPreset &&
+      DEFAULT_AVATAR_PRESETS.some((p) => p.id === savedPreset)
+    ) {
+      setSelectedPresetId(savedPreset);
+    }
   }, []);
+
+  useEffect(() => {
+    isPausedRef.current = isAvatarPaused;
+  }, [isAvatarPaused]);
+
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
+
+  const selectedPreset =
+    avatarPresets.find((p) => p.id === selectedPresetId) ?? avatarPresets[0];
 
   const toggleTheme = useCallback(() => {
     const next = !document.documentElement.classList.contains('dark');
@@ -263,51 +312,336 @@ export function BentoChatUI() {
     };
   }, [router]);
 
-  const toggleAnamAvatar = useCallback(async () => {
-    setAnamError(null);
-    if (anamConnected && anamClientRef.current) {
+  const cleanupAudioMonitor = useCallback(() => {
+    if (audioMonitorFrameRef.current !== null) {
+      cancelAnimationFrame(audioMonitorFrameRef.current);
+      audioMonitorFrameRef.current = null;
+    }
+    if (speakingTimerRef.current) {
+      clearTimeout(speakingTimerRef.current);
+      speakingTimerRef.current = null;
+    }
+    if (audioContextRef.current) {
+      audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
+    setAudioLevel(0);
+  }, []);
+
+  const syncMediaElementState = useCallback(
+    (paused: boolean, muted: boolean) => {
+      const videoEl = document.getElementById(
+        'anam-avatar-video'
+      ) as HTMLVideoElement | null;
+      if (!videoEl) return;
+
+      const stream = videoEl.srcObject as MediaStream | null;
+      if (stream) {
+        stream.getAudioTracks().forEach((track) => {
+          track.enabled = !paused && !muted;
+        });
+      }
+
+      if (paused) {
+        videoEl.pause();
+      } else {
+        videoEl.play().catch(() => {});
+      }
+    },
+    []
+  );
+
+  const attachAudioMonitor = useCallback(
+    (stream: MediaStream) => {
+      cleanupAudioMonitor();
+      if (typeof window === 'undefined') return;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+
+      try {
+        const ctx = new AudioCtx();
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.72;
+        source.connect(analyser);
+        audioContextRef.current = ctx;
+
+        const data = new Uint8Array(analyser.fftSize);
+        let lastTick = 0;
+
+        const sample = (now: number) => {
+          if (!audioContextRef.current) return;
+          if (now - lastTick >= 45) {
+            lastTick = now;
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i += 1) {
+              const normalized = (data[i] - 128) / 128;
+              sum += normalized * normalized;
+            }
+            const rms = Math.sqrt(sum / data.length);
+            const scaled = Math.min(1, Math.max(0, (rms - 0.008) * 8));
+
+            if (isPausedRef.current || isMutedRef.current) {
+              setAudioLevel(0);
+            } else {
+              setAudioLevel(scaled);
+              if (rms > 0.016) {
+                lastAudioActiveAtRef.current = performance.now();
+                setIsSpeaking(true);
+              } else if (
+                talkStreamEndedRef.current &&
+                lastAudioActiveAtRef.current > 0 &&
+                performance.now() - lastAudioActiveAtRef.current > 650
+              ) {
+                lastAudioActiveAtRef.current = 0;
+                setIsSpeaking(false);
+              }
+            }
+          }
+          audioMonitorFrameRef.current = requestAnimationFrame(sample);
+        };
+
+        audioMonitorFrameRef.current = requestAnimationFrame(sample);
+      } catch {
+        // Ignore Web Audio analyser errors on restricted devices
+      }
+    },
+    [cleanupAudioMonitor]
+  );
+
+  const interruptAnamSpeech = useCallback(() => {
+    talkStreamEndedRef.current = true;
+    lastAudioActiveAtRef.current = 0;
+    if (activeTalkStreamRef.current) {
+      if (activeTalkStreamRef.current.isActive()) {
+        activeTalkStreamRef.current.endMessage().catch(() => {});
+      }
+      activeTalkStreamRef.current = null;
+    }
+    if (anamClientRef.current?.isStreaming()) {
+      try {
+        anamClientRef.current.interruptPersona();
+      } catch {
+        // ignore interrupt errors
+      }
+    }
+  }, []);
+
+  const stopAvatarSpeech = useCallback(() => {
+    if (streamAbortControllerRef.current) {
+      streamAbortControllerRef.current.abort();
+      streamAbortControllerRef.current = null;
+    }
+    interruptAnamSpeech();
+    if (audioRef.current) {
+      audioRef.current.pause();
+      try {
+        audioRef.current.currentTime = 0;
+      } catch {
+        // ignore seek reset errors
+      }
+    }
+    setIsThinking(false);
+    setIsSpeaking(false);
+    setAudioLevel(0);
+  }, [interruptAnamSpeech]);
+
+  const disconnectAnamAvatar = useCallback(async () => {
+    interruptAnamSpeech();
+    cleanupAudioMonitor();
+    cueChannelOpenRef.current = false;
+    if (anamClientRef.current) {
       try {
         await anamClientRef.current.stopStreaming();
       } catch {
         // ignore stop errors
       }
       anamClientRef.current = null;
-      setAnamConnected(false);
+    }
+    setAnamConnected(false);
+    setIsVideoReady(false);
+    setIsAvatarPaused(false);
+    isPausedRef.current = false;
+    setIsSpeaking(false);
+  }, [cleanupAudioMonitor, interruptAnamSpeech]);
+
+  const connectAnamAvatar = useCallback(
+    async (presetOverrideId?: string) => {
+      const targetPresetId = presetOverrideId ?? selectedPresetId;
+      setAnamError(null);
+      setIsVideoReady(false);
+      setIsAvatarPaused(false);
+      isPausedRef.current = false;
+      setIsConnectingAnam(true);
+
+      try {
+        const res = await fetch('/api/ai/anam-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preset_id: targetPresetId }),
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`Anam session failed (${res.status}): ${errText}`);
+        }
+        const { sessionToken } = await res.json();
+        const client = createClient(sessionToken, {
+          disableInputAudio: true,
+        });
+
+        client.addListener(AnamEvent.VIDEO_PLAY_STARTED, () => {
+          setIsVideoReady(true);
+          syncMediaElementState(isPausedRef.current, isMutedRef.current);
+        });
+
+        client.addListener(AnamEvent.DATA_CHANNEL_OPEN, () => {
+          cueChannelOpenRef.current = true;
+          try {
+            client.sendDirectorNoteCue('warm');
+          } catch {
+            // Ignore cue errors on older engines
+          }
+        });
+
+        client.addListener(AnamEvent.AUDIO_STREAM_STARTED, (audioStream) => {
+          attachAudioMonitor(audioStream);
+          syncMediaElementState(isPausedRef.current, isMutedRef.current);
+        });
+
+        client.addListener(AnamEvent.TALK_STREAM_INTERRUPTED, () => {
+          talkStreamEndedRef.current = true;
+          lastAudioActiveAtRef.current = 0;
+          setIsSpeaking(false);
+          setAudioLevel(0);
+        });
+
+        client.addListener(AnamEvent.CONNECTION_CLOSED, () => {
+          cueChannelOpenRef.current = false;
+          talkStreamEndedRef.current = true;
+          lastAudioActiveAtRef.current = 0;
+          cleanupAudioMonitor();
+          if (anamClientRef.current === client) {
+            anamClientRef.current = null;
+            setAnamConnected(false);
+            setIsVideoReady(false);
+            setIsSpeaking(false);
+            setIsAvatarPaused(false);
+            isPausedRef.current = false;
+          }
+        });
+
+        anamClientRef.current = client;
+        setAnamConnected(true);
+        await new Promise((r) => setTimeout(r, 60));
+        await client.streamToVideoElement('anam-avatar-video');
+      } catch (err) {
+        setAnamError(
+          err instanceof Error ? err.message : 'Failed to connect Anam avatar'
+        );
+        anamClientRef.current = null;
+        setAnamConnected(false);
+        setIsVideoReady(false);
+      } finally {
+        setIsConnectingAnam(false);
+      }
+    },
+    [
+      attachAudioMonitor,
+      cleanupAudioMonitor,
+      selectedPresetId,
+      syncMediaElementState,
+    ]
+  );
+
+  const toggleAnamAvatar = useCallback(async () => {
+    setAnamError(null);
+    if (anamConnected && anamClientRef.current) {
+      await disconnectAnamAvatar();
       return;
     }
+    await connectAnamAvatar();
+  }, [anamConnected, connectAnamAvatar, disconnectAnamAvatar]);
 
-    setIsConnectingAnam(true);
-    try {
-      const res = await fetch('/api/ai/anam-session', { method: 'POST' });
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Anam session failed (${res.status}): ${errText}`);
-      }
-      const { sessionToken } = await res.json();
-      const client = createClient(sessionToken, {
-        disableInputAudio: true,
-      });
-      anamClientRef.current = client;
-      setAnamConnected(true);
-      await new Promise((r) => setTimeout(r, 50));
-      await client.streamToVideoElement('anam-avatar-video');
-    } catch (err) {
-      setAnamError(
-        err instanceof Error ? err.message : 'Failed to connect Anam avatar'
-      );
-      anamClientRef.current = null;
-      setAnamConnected(false);
-    } finally {
-      setIsConnectingAnam(false);
+  const togglePauseAvatar = useCallback(() => {
+    if (audioContextRef.current?.state === 'suspended') {
+      audioContextRef.current.resume().catch(() => {});
     }
-  }, [anamConnected]);
+
+    const nextPaused = !isPausedRef.current;
+    isPausedRef.current = nextPaused;
+    setIsAvatarPaused(nextPaused);
+
+    if (nextPaused) {
+      // Immediately halt any active avatar speech and freeze the frame right there
+      interruptAnamSpeech();
+      if (audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+      }
+      syncMediaElementState(true, isMutedRef.current);
+      setIsSpeaking(false);
+      setAudioLevel(0);
+    } else {
+      syncMediaElementState(false, isMutedRef.current);
+      if (
+        !anamConnected &&
+        audioRef.current &&
+        audioRef.current.paused &&
+        audioRef.current.currentTime > 0 &&
+        !audioRef.current.ended &&
+        !isMutedRef.current
+      ) {
+        audioRef.current
+          .play()
+          .then(() => setIsSpeaking(true))
+          .catch(() => {});
+      }
+    }
+  }, [anamConnected, interruptAnamSpeech, syncMediaElementState]);
+
+  const handleSelectPreset = useCallback(
+    async (presetId: string) => {
+      if (presetId === selectedPresetId) return;
+      setSelectedPresetId(presetId);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('mitra_avatar_preset', presetId);
+      }
+      if (anamConnected || isConnectingAnam) {
+        await disconnectAnamAvatar();
+        await connectAnamAvatar(presetId);
+      }
+    },
+    [
+      anamConnected,
+      connectAnamAvatar,
+      disconnectAnamAvatar,
+      isConnectingAnam,
+      selectedPresetId,
+    ]
+  );
+
+  useEffect(() => {
+    if (isAuthChecked && user) {
+      fetchAvatarPresets().then(setAvatarPresets);
+    }
+  }, [isAuthChecked, user]);
 
   useEffect(() => {
     if (isAuthChecked && user && !anamAutoStartedRef.current) {
       anamAutoStartedRef.current = true;
-      toggleAnamAvatar();
+      connectAnamAvatar(
+        (typeof window !== 'undefined'
+          ? localStorage.getItem('mitra_avatar_preset')
+          : null) ?? undefined
+      );
     }
+  }, [isAuthChecked, user, connectAnamAvatar]);
 
+  useEffect(() => {
     const handleBeforeUnload = () => {
       if (anamClientRef.current?.isStreaming()) {
         anamClientRef.current.stopStreaming().catch(() => {});
@@ -317,24 +651,56 @@ export function BentoChatUI() {
 
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      cleanupAudioMonitor();
       if (anamClientRef.current?.isStreaming()) {
         anamClientRef.current.stopStreaming().catch(() => {});
       }
     };
-  }, [isAuthChecked, user, toggleAnamAvatar]);
+  }, [cleanupAudioMonitor]);
 
   // Play TTS via Anam Avatar when connected (synchronized lip-sync), else /api/ai/tts
   const playTTS = useCallback(
-    async (text: string) => {
-      if (isMuted || !text.trim()) return;
+    async (text: string, options?: { force?: boolean }) => {
+      const cleaned = sanitizeTextForSpeech(text).trim();
+      if (isMutedRef.current || !cleaned) return;
 
-      if (anamConnected && anamClientRef.current) {
+      if (isPausedRef.current) {
+        if (!options?.force) return;
+        isPausedRef.current = false;
+        setIsAvatarPaused(false);
+        syncMediaElementState(false, isMutedRef.current);
+      }
+
+      if (audioContextRef.current?.state === 'suspended') {
+        audioContextRef.current.resume().catch(() => {});
+      }
+
+      if (anamConnected && anamClientRef.current?.isStreaming()) {
         try {
+          interruptAnamSpeech();
+          talkStreamEndedRef.current = false;
           setIsSpeaking(true);
-          await anamClientRef.current.talk(text);
+          if (cueChannelOpenRef.current) {
+            try {
+              anamClientRef.current.sendDirectorNoteCue('warm');
+            } catch {
+              // ignore cue errors
+            }
+          }
+          await anamClientRef.current.talk(cleaned);
+          talkStreamEndedRef.current = true;
+          lastAudioActiveAtRef.current = performance.now();
+          if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
+          speakingTimerRef.current = setTimeout(() => {
+            if (
+              talkStreamEndedRef.current &&
+              performance.now() - lastAudioActiveAtRef.current > 600
+            ) {
+              setIsSpeaking(false);
+            }
+          }, 1200);
         } catch {
-          // Fallback to /api/ai/tts if Anam talk fails
-        } finally {
+          talkStreamEndedRef.current = true;
           setIsSpeaking(false);
         }
         return;
@@ -345,13 +711,17 @@ export function BentoChatUI() {
         const res = await fetch('/api/ai/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text: cleaned }),
         });
         if (!res.ok) {
           setIsSpeaking(false);
           return;
         }
         const blob = await res.blob();
+        if (isPausedRef.current || isMutedRef.current) {
+          setIsSpeaking(false);
+          return;
+        }
         const url = URL.createObjectURL(blob);
         if (audioRef.current) {
           audioRef.current.pause();
@@ -371,7 +741,11 @@ export function BentoChatUI() {
         setIsSpeaking(false);
       }
     },
-    [isMuted, anamConnected]
+    [
+      anamConnected,
+      interruptAnamSpeech,
+      syncMediaElementState,
+    ]
   );
 
   // Refresh sidebar summaries from GET /api/chat
@@ -687,6 +1061,19 @@ export function BentoChatUI() {
     const trimmed = (overrideText ?? inputValue).trim();
     if (!trimmed || isThinking || isCreatingChat) return;
 
+    if (audioContextRef.current?.state === 'suspended') {
+      audioContextRef.current.resume().catch(() => {});
+    }
+
+    // Stop any previous active speech before starting a fresh turn
+    if (isSpeaking) {
+      interruptAnamSpeech();
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      setIsSpeaking(false);
+    }
+
     setChatError(null);
     const derivedTitle = deriveChatTitle(trimmed);
 
@@ -781,17 +1168,42 @@ export function BentoChatUI() {
     let fullText = '';
     let resolvedSessionId = targetSessionId;
     let streamSources: string[] | undefined;
+    let wasAborted = false;
+
+    const abortController = new AbortController();
+    streamAbortControllerRef.current = abortController;
+
     const isAnamActive = Boolean(anamClientRef.current?.isStreaming());
-    const talkStream = isAnamActive
+    const shouldStreamSpeech =
+      isAnamActive && !isPausedRef.current && !isMutedRef.current;
+    const talkStream = shouldStreamSpeech
       ? anamClientRef.current!.createTalkMessageStream()
       : null;
-    let usedStreaming = false;
+    activeTalkStreamRef.current = talkStream;
+    let didSendSpeechChunk = false;
+
+    if (shouldStreamSpeech && cueChannelOpenRef.current) {
+      try {
+        anamClientRef.current?.sendDirectorNoteCue('warm');
+      } catch {
+        // ignore cue errors
+      }
+    }
 
     const appendTokenToUi = (token: string) => {
       fullText += token;
-      if (talkStream?.isActive()) {
-        const cleanToken = token.replace(/[*#`|_>]/g, '');
+      if (
+        talkStream?.isActive() &&
+        !isPausedRef.current &&
+        !isMutedRef.current
+      ) {
+        const cleanToken = sanitizeChunkForSpeech(token);
         if (cleanToken) {
+          if (!didSendSpeechChunk) {
+            didSendSpeechChunk = true;
+            talkStreamEndedRef.current = false;
+            setIsSpeaking(true);
+          }
           talkStream.streamMessageChunk(cleanToken, false).catch(() => {});
         }
       }
@@ -813,6 +1225,7 @@ export function BentoChatUI() {
       const res = await fetch('/api/ai/chat/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: abortController.signal,
         body: JSON.stringify({
           message: trimmed,
           session_id: targetSessionId,
@@ -822,7 +1235,6 @@ export function BentoChatUI() {
       });
 
       if (res.ok && res.body) {
-        usedStreaming = true;
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let lineBuffer = '';
@@ -883,13 +1295,31 @@ export function BentoChatUI() {
           processSseLine(lineBuffer);
         }
 
-        if (talkStream?.isActive()) {
+        if (
+          talkStream?.isActive() &&
+          !isPausedRef.current &&
+          !isMutedRef.current
+        ) {
           await talkStream.streamMessageChunk('', true).catch(() => {});
+        }
+        talkStreamEndedRef.current = true;
+        if (didSendSpeechChunk) {
+          lastAudioActiveAtRef.current = performance.now();
+          if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
+          speakingTimerRef.current = setTimeout(() => {
+            if (
+              talkStreamEndedRef.current &&
+              performance.now() - lastAudioActiveAtRef.current > 700
+            ) {
+              setIsSpeaking(false);
+            }
+          }, 1800);
         }
       } else {
         const syncRes = await fetch('/api/ai/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: abortController.signal,
           body: JSON.stringify({
             message: trimmed,
             session_id: targetSessionId,
@@ -907,17 +1337,28 @@ export function BentoChatUI() {
           if (data.session_id && !targetSessionId) {
             resolvedSessionId = data.session_id;
           }
-          if (isAnamActive && fullText && !isMuted) {
-            anamClientRef.current?.talk(fullText).catch(() => {});
+          if (
+            isAnamActive &&
+            fullText &&
+            !isPausedRef.current &&
+            !isMutedRef.current
+          ) {
+            playTTS(fullText);
           }
         } else {
           fullText =
             'Unable to reach the AI backend right now. Please try again.';
         }
       }
-    } catch {
-      fullText = 'Connection error while contacting the AI backend.';
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        wasAborted = true;
+      } else {
+        fullText = 'Connection error while contacting the AI backend.';
+      }
     } finally {
+      streamAbortControllerRef.current = null;
+      activeTalkStreamRef.current = null;
       setIsThinking(false);
       setSessions((prev) =>
         prev.map((s) => {
@@ -933,7 +1374,7 @@ export function BentoChatUI() {
               m.id === avatarMsgId
                 ? {
                     ...m,
-                    text: fullText || 'Done.',
+                    text: fullText || (wasAborted ? 'Stopped.' : 'Done.'),
                     isStreaming: false,
                     sources: streamSources,
                   }
@@ -952,10 +1393,14 @@ export function BentoChatUI() {
         refreshChatList();
       }
 
-      if (fullText && !isAnamActive) {
+      if (
+        fullText &&
+        !isAnamActive &&
+        !wasAborted &&
+        !isPausedRef.current &&
+        !isMutedRef.current
+      ) {
         playTTS(fullText);
-      } else if (usedStreaming && isAnamActive && !isMuted) {
-        // Anam WebRTC video+audio stream handles synchronized playback
       }
     }
   };
@@ -968,6 +1413,8 @@ export function BentoChatUI() {
       setIsListening(false);
       return;
     }
+
+    stopAvatarSpeech();
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1031,7 +1478,11 @@ export function BentoChatUI() {
     }
   };
 
-  const statusLabel = isTranscribing
+  const statusLabel = isAvatarPaused
+    ? 'Paused'
+    : isConnectingAnam
+    ? 'Connecting'
+    : isTranscribing
     ? 'Transcribing'
     : isThinking
     ? 'Thinking'
@@ -1040,6 +1491,23 @@ export function BentoChatUI() {
     : isListening
     ? 'Listening'
     : 'Ready';
+
+  const handleToggleMute = useCallback(() => {
+    setIsMuted((prev) => {
+      const next = !prev;
+      isMutedRef.current = next;
+      if (next) {
+        if (audioRef.current) {
+          audioRef.current.pause();
+        }
+        interruptAnamSpeech();
+        setIsSpeaking(false);
+        setAudioLevel(0);
+      }
+      syncMediaElementState(isPausedRef.current, next);
+      return next;
+    });
+  }, [interruptAnamSpeech, syncMediaElementState]);
 
   const sidebarProps = {
     user,
@@ -1132,20 +1600,19 @@ export function BentoChatUI() {
             isSpeaking={isSpeaking}
             isTranscribing={isTranscribing}
             isMuted={isMuted}
-            onToggleMute={() => {
-              setIsMuted((prev) => {
-                const next = !prev;
-                if (next && audioRef.current) {
-                  audioRef.current.pause();
-                  setIsSpeaking(false);
-                }
-                return next;
-              });
-            }}
+            onToggleMute={handleToggleMute}
+            isAvatarPaused={isAvatarPaused}
+            onTogglePause={togglePauseAvatar}
+            onStopSpeaking={stopAvatarSpeech}
             anamConnected={anamConnected}
             isConnectingAnam={isConnectingAnam}
+            isVideoReady={isVideoReady}
+            audioLevel={audioLevel}
             anamError={anamError}
             onToggleAnamAvatar={toggleAnamAvatar}
+            avatarPresets={avatarPresets}
+            selectedPreset={selectedPreset}
+            onSelectPreset={handleSelectPreset}
             sidebarCollapsed={sidebarCollapsed}
             onExpandSidebar={() => setSidebarCollapsed(false)}
             onOpenMobileHistory={() => setShowMobileHistory(true)}
@@ -1161,15 +1628,17 @@ export function BentoChatUI() {
             isLoadingSession={isLoadingSession}
             isSyncingSession={isSyncingSession}
             isThinking={isThinking}
+            isSpeaking={isSpeaking}
             isCreatingChat={isCreatingChat}
             isListening={isListening}
             isTranscribing={isTranscribing}
             inputValue={inputValue}
             onInputChange={setInputValue}
             onSend={handleSend}
+            onStopSpeaking={stopAvatarSpeech}
             onToggleListening={toggleListening}
             onReloadSession={handleReloadSession}
-            onReplayTTS={playTTS}
+            onReplayTTS={(text) => playTTS(text, { force: true })}
             chatError={chatError}
             onDismissChatError={() => setChatError(null)}
             sttError={sttError}
