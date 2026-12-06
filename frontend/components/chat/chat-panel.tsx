@@ -182,13 +182,13 @@ export function ChatPanel({
 
         {activeSession.messages.length === 0 ? (
           <div className="flex min-h-full flex-col items-center justify-center px-2 py-4 text-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white p-1 shadow-xs ring-1 ring-border">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white p-1.5 shadow-md ring-1 ring-border">
               <Image
                 src="/images/iiitbh-logo.png"
                 alt="IIIT Bhagalpur"
-                width={38}
-                height={38}
-                className="h-9 w-9 rounded-full object-contain"
+                width={68}
+                height={68}
+                className="h-16 w-16 rounded-full object-contain"
               />
             </div>
             <h2 className="mt-4 text-lg font-semibold tracking-tight text-foreground">
