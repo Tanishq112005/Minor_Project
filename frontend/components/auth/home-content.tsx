@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowRight,
   LogIn,
   LogOut,
+  MessageSquare,
   ShieldCheck,
-  Sparkles,
   UserCheck,
   UserPlus,
   Zap,
@@ -29,7 +30,7 @@ const highlights = [
     title: 'Intelligent Chat',
     description:
       'Ask questions and get context-aware responses powered by the backend AI pipeline.',
-    icon: Sparkles,
+    icon: MessageSquare,
   },
   {
     title: 'Secure Access',
@@ -86,10 +87,16 @@ export function HomeContent() {
       <header className="border-b bg-background/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Sparkles className="size-4" />
+            <span className="flex size-8 items-center justify-center rounded-full bg-white p-0.5 ring-1 ring-border">
+              <Image
+                src="/images/iiitbh-logo.png"
+                alt="IIIT Bhagalpur"
+                width={28}
+                height={28}
+                className="size-7 rounded-full object-contain"
+              />
             </span>
-            <span>Mitra AI</span>
+            <span>IIIT Bhagalpur</span>
           </Link>
 
           <nav className="flex items-center gap-2">
@@ -139,8 +146,14 @@ export function HomeContent() {
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-12 px-4 py-16 sm:px-6">
         <section className="mx-auto flex max-w-2xl flex-col items-center space-y-6 text-center">
           <Badge variant="secondary" className="gap-1.5 px-3 py-1">
-            <Sparkles className="size-3.5" />
-            Welcome to Mitra AI
+            <Image
+              src="/images/iiitbh-logo.png"
+              alt="IIIT Bhagalpur"
+              width={14}
+              height={14}
+              className="size-3.5 rounded-full object-contain bg-white"
+            />
+            Welcome to IIIT Bhagalpur
           </Badge>
 
           <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">

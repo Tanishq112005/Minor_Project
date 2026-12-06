@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
@@ -11,9 +11,19 @@ import { AuthShell } from '@/components/auth/auth-shell';
 import { OAuthButtons } from '@/components/auth/oauth-buttons';
 import { sendOtp, signupUser, verifyOtp } from '@/lib/auth-client';
 
+function getSafeNextPath(): string {
+  if (typeof window === 'undefined') return '/';
+  const next = new URLSearchParams(window.location.search).get('next');
+  if (next && next.startsWith('/') && !next.startsWith('//')) {
+    return next;
+  }
+  return '/';
+}
+
 export function SignupForm() {
   const router = useRouter();
 
+  const [nextPath, setNextPath] = useState('/');
   const [fullname, setFullname] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -24,6 +34,10 @@ export function SignupForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    setNextPath(getSafeNextPath());
+  }, []);
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,9 +77,10 @@ export function SignupForm() {
       await verifyOtp(email, otp);
       await signupUser(fullname, email, password);
 
+      const target = getSafeNextPath();
       setSuccess('Account created and verified! Redirecting...');
       setTimeout(() => {
-        router.push('/');
+        router.push(target);
         router.refresh();
       }, 1000);
     } catch (err) {
@@ -94,7 +109,7 @@ export function SignupForm() {
           </>
         ) : (
           <>
-            Create your <span className="text-primary">Mitra AI</span> account
+            Create your <span className="text-primary">IIIT Bhagalpur</span> account
           </>
         )
       }
@@ -103,8 +118,8 @@ export function SignupForm() {
           ? 'Enter the verification code sent to your email'
           : 'Get started in just a few steps'
       }
-      panelTitle="Join Mitra AI"
-      panelDescription="Create an account to unlock personalized conversations, document search, and smart workflows."
+      panelTitle="Join IIIT Bhagalpur AI"
+      panelDescription="Create an account to unlock personalized conversations, document search, and smart campus workflows."
       error={error}
       success={success}
     >
@@ -210,7 +225,7 @@ export function SignupForm() {
           <p className="mt-6 text-center text-sm text-muted-foreground">
             Already have an account?{' '}
             <Link
-              href="/login"
+              href={nextPath !== '/' ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'}
               className="font-medium text-foreground underline-offset-4 hover:underline"
             >
               Log in

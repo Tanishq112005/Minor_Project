@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
@@ -11,15 +11,29 @@ import { AuthShell } from '@/components/auth/auth-shell';
 import { OAuthButtons } from '@/components/auth/oauth-buttons';
 import { loginUser } from '@/lib/auth-client';
 
+function getSafeNextPath(): string {
+  if (typeof window === 'undefined') return '/';
+  const next = new URLSearchParams(window.location.search).get('next');
+  if (next && next.startsWith('/') && !next.startsWith('//')) {
+    return next;
+  }
+  return '/';
+}
+
 export function LoginForm() {
   const router = useRouter();
 
+  const [nextPath, setNextPath] = useState('/');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    setNextPath(getSafeNextPath());
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,9 +49,10 @@ export function LoginForm() {
     try {
       await loginUser(email, password);
 
+      const target = getSafeNextPath();
       setSuccess('Logged in successfully! Redirecting...');
       setTimeout(() => {
-        router.push('/');
+        router.push(target);
         router.refresh();
       }, 900);
     } catch (err) {
@@ -62,12 +77,12 @@ export function LoginForm() {
     <AuthShell
       title={
         <>
-          Welcome back to <span className="text-primary">Mitra AI</span>
+          Welcome back to <span className="text-primary">IIIT Bhagalpur</span>
         </>
       }
-      subtitle="Sign in to access your account"
+      subtitle="Sign in to access your campus AI account"
       panelTitle="Sign in to continue"
-      panelDescription="Pick up right where you left off with your AI workspace and saved conversations."
+      panelDescription="Pick up right where you left off with your IIIT Bhagalpur AI workspace and saved conversations."
       error={error}
       success={success}
     >
@@ -130,7 +145,7 @@ export function LoginForm() {
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{' '}
         <Link
-          href="/signup"
+          href={nextPath !== '/' ? `/signup?next=${encodeURIComponent(nextPath)}` : '/signup'}
           className="font-medium text-foreground underline-offset-4 hover:underline"
         >
           Sign up

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -13,7 +14,6 @@ import {
   LogOut,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   UserCheck,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -196,8 +196,14 @@ export function AccountSecurityForm() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <Badge variant="secondary" className="gap-1.5">
-              <Sparkles className="size-3.5" />
-              Account &amp; Security
+              <Image
+                src="/images/iiitbh-logo.png"
+                alt="IIIT Bhagalpur"
+                width={14}
+                height={14}
+                className="size-3.5 rounded-full object-contain bg-white"
+              />
+              IIIT Bhagalpur · Account &amp; Security
             </Badge>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
               Manage your credentials &amp; session
