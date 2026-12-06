@@ -2,55 +2,46 @@ import { NextResponse } from 'next/server';
 import {
   clearAuthCookies,
   getStoredTokens,
-  parseRequestJson,
-  refreshAuthTokens,
+  refreshStoredTokens,
   setAuthCookies,
 } from '@/lib/auth-server';
 
 export async function POST(request: Request) {
-  const body = await parseRequestJson(request);
   const { refreshToken: cookieRefreshToken } = await getStoredTokens();
+  let bodyToken: string | undefined;
 
-  const bodyRefreshToken =
-    typeof body?.refresh_token === 'string' && body.refresh_token.trim()
-      ? body.refresh_token.trim()
-      : undefined;
+  try {
+    const body = (await request.json()) as { refresh_token?: unknown };
+    if (typeof body?.refresh_token === 'string' && body.refresh_token) {
+      bodyToken = body.refresh_token;
+    }
+  } catch {
+    // Empty body is fine when refresh token comes from HttpOnly cookie
+  }
 
-  const refreshToken = bodyRefreshToken ?? cookieRefreshToken;
-
-  if (!refreshToken) {
-    const response = NextResponse.json(
-      { error: 'Refresh token is missing. Please log in again.' },
+  const tokenToUse = bodyToken || cookieRefreshToken;
+  if (!tokenToUse) {
+    return NextResponse.json(
+      { error: 'Refresh token missing' },
       { status: 401 }
     );
-    clearAuthCookies(response);
-    return response;
   }
 
-  const refreshResult = await refreshAuthTokens(refreshToken);
-
-  if (!refreshResult.ok || !refreshResult.tokens) {
-    const response = NextResponse.json(refreshResult.data, {
-      status: refreshResult.status,
-    });
-    if (refreshResult.status === 401 || refreshResult.status === 404) {
-      clearAuthCookies(response);
-    }
-    return response;
+  const refreshed = await refreshStoredTokens(tokenToUse);
+  if (!refreshed) {
+    const res = NextResponse.json(
+      { error: 'Unable to refresh session' },
+      { status: 401 }
+    );
+    clearAuthCookies(res);
+    return res;
   }
 
-  const response = NextResponse.json(
-    {
-      refreshed: true,
-      token_type: refreshResult.tokens.tokenType,
-      message: 'Session refreshed successfully.',
-    },
-    { status: 200 }
-  );
-  setAuthCookies(
-    response,
-    refreshResult.tokens.accessToken,
-    refreshResult.tokens.refreshToken
-  );
-  return response;
+  const res = NextResponse.json({
+    refreshed: true,
+    token_type: 'bearer',
+    message: 'Session refreshed successfully.',
+  });
+  setAuthCookies(res, refreshed.accessToken, refreshed.refreshToken);
+  return res;
 }

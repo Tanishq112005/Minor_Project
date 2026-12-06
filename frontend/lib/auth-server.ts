@@ -340,3 +340,107 @@ export async function getStoredTokens() {
     refreshToken: cookieStore.get(REFRESH_TOKEN_COOKIE)?.value,
   };
 }
+
+export async function refreshStoredTokens(
+  refreshToken: string
+): Promise<{ accessToken: string; refreshToken: string } | null> {
+  const refreshRes = await proxyBackendJson('/auth/refresh-token', {
+    method: 'POST',
+    body: { refresh_token: refreshToken },
+    fallbackError: 'Unable to refresh session',
+  });
+
+  if (refreshRes.ok && typeof refreshRes.data.access_token === 'string') {
+    const nextAccess = refreshRes.data.access_token;
+    const nextRefresh =
+      typeof refreshRes.data.refresh_token === 'string'
+        ? refreshRes.data.refresh_token
+        : refreshToken;
+    return { accessToken: nextAccess, refreshToken: nextRefresh };
+  }
+
+  return null;
+}
+
+export async function proxyAuthenticatedRequest(
+  req: Request,
+  backendPath: string,
+  fallbackError: string = 'Failed to reach backend service'
+): Promise<NextResponse> {
+  const url = new URL(req.url);
+  const targetUrl = `${getBackendUrl()}${backendPath}${url.search}`;
+
+  const { accessToken, refreshToken } = await getStoredTokens();
+  const explicitAuth = req.headers.get('authorization');
+
+  const bodyBuffer =
+    req.method !== 'GET' && req.method !== 'HEAD'
+      ? await req.arrayBuffer()
+      : undefined;
+
+  const forward = async (bearerToken?: string) => {
+    const headers = new Headers();
+    const contentType = req.headers.get('content-type');
+    if (contentType) headers.set('content-type', contentType);
+
+    if (explicitAuth) {
+      headers.set('authorization', explicitAuth);
+    } else if (bearerToken) {
+      headers.set('authorization', `Bearer ${bearerToken}`);
+    }
+
+    const init: RequestInit = {
+      method: req.method,
+      headers,
+      cache: 'no-store',
+    };
+    if (bodyBuffer !== undefined) {
+      init.body = bodyBuffer;
+    }
+
+    return fetch(targetUrl, init);
+  };
+
+  try {
+    let upstream = await forward(accessToken);
+    let refreshedPair: { accessToken: string; refreshToken: string } | null = null;
+    let shouldClearCookies = false;
+
+    if (upstream.status === 401 && !explicitAuth && refreshToken) {
+      refreshedPair = await refreshStoredTokens(refreshToken);
+      if (refreshedPair) {
+        upstream = await forward(refreshedPair.accessToken);
+      } else {
+        shouldClearCookies = true;
+      }
+    }
+
+    const responseHeaders = new Headers();
+    const upstreamType = upstream.headers.get('content-type');
+    if (upstreamType) responseHeaders.set('content-type', upstreamType);
+    const cacheControl = upstream.headers.get('cache-control');
+    if (cacheControl) responseHeaders.set('cache-control', cacheControl);
+
+    const response = new NextResponse(upstream.body, {
+      status: upstream.status,
+      headers: responseHeaders,
+    });
+
+    if (refreshedPair) {
+      setAuthCookies(
+        response,
+        refreshedPair.accessToken,
+        refreshedPair.refreshToken
+      );
+    } else if (shouldClearCookies) {
+      clearAuthCookies(response);
+    }
+
+    return response;
+  } catch (error) {
+    return NextResponse.json(
+      { error: fallbackError, detail: String(error) },
+      { status: 502 }
+    );
+  }
+}
