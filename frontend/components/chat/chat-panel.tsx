@@ -10,6 +10,7 @@ import {
   Mic,
   MicOff,
   RefreshCw,
+  Square,
   Volume2,
   X,
 } from 'lucide-react';
@@ -28,12 +29,14 @@ interface ChatPanelProps {
   isLoadingSession: boolean;
   isSyncingSession: boolean;
   isThinking: boolean;
+  isSpeaking?: boolean;
   isCreatingChat: boolean;
   isListening: boolean;
   isTranscribing: boolean;
   inputValue: string;
   onInputChange: (value: string) => void;
   onSend: (overrideText?: string) => void;
+  onStopSpeaking?: () => void;
   onToggleListening: () => void;
   onReloadSession: () => void;
   onReplayTTS: (text: string) => void;
@@ -49,12 +52,14 @@ export function ChatPanel({
   isLoadingSession,
   isSyncingSession,
   isThinking,
+  isSpeaking = false,
   isCreatingChat,
   isListening,
   isTranscribing,
   inputValue,
   onInputChange,
   onSend,
+  onStopSpeaking,
   onToggleListening,
   onReloadSession,
   onReplayTTS,
@@ -330,19 +335,26 @@ export function ChatPanel({
                 )}
               </button>
 
-              <button
-                type="button"
-                onClick={() => onSend()}
-                disabled={!canSend}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background transition-all hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-60"
-                title="Send message"
-              >
-                {isThinking ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
+              {(isThinking || isSpeaking) && onStopSpeaking ? (
+                <button
+                  type="button"
+                  onClick={onStopSpeaking}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-500 text-white shadow-sm transition-all hover:bg-rose-600 active:scale-95"
+                  title="Stop avatar response"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onSend()}
+                  disabled={!canSend}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background transition-all hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-60"
+                  title="Send message"
+                >
                   <ArrowUp className="h-4 w-4" />
-                )}
-              </button>
+                </button>
+              )}
             </div>
           </div>
         </div>

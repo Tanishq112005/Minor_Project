@@ -1,17 +1,24 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
+  Check,
+  ChevronDown,
   Loader2,
   Moon,
   PanelLeftOpen,
+  Pause,
+  Play,
+  Sparkles,
+  Square,
   Sun,
   Video,
   VideoOff,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import type { AvatarPreset } from '@/lib/avatar-presets';
 
 interface AvatarStageProps {
   statusLabel: string;
@@ -21,10 +28,18 @@ interface AvatarStageProps {
   isTranscribing: boolean;
   isMuted: boolean;
   onToggleMute: () => void;
+  isAvatarPaused: boolean;
+  onTogglePause: () => void;
+  onStopSpeaking: () => void;
   anamConnected: boolean;
   isConnectingAnam: boolean;
+  isVideoReady: boolean;
+  audioLevel: number;
   anamError: string | null;
   onToggleAnamAvatar: () => void;
+  avatarPresets: AvatarPreset[];
+  selectedPreset: AvatarPreset;
+  onSelectPreset: (presetId: string) => void;
   sidebarCollapsed: boolean;
   onExpandSidebar: () => void;
   onOpenMobileHistory: () => void;
@@ -40,48 +55,90 @@ export function AvatarStage({
   isTranscribing,
   isMuted,
   onToggleMute,
+  isAvatarPaused,
+  onTogglePause,
+  onStopSpeaking,
   anamConnected,
   isConnectingAnam,
+  isVideoReady,
+  audioLevel,
   anamError,
   onToggleAnamAvatar,
+  avatarPresets,
+  selectedPreset,
+  onSelectPreset,
   sidebarCollapsed,
   onExpandSidebar,
   onOpenMobileHistory,
   isDark,
   onToggleTheme,
 }: AvatarStageProps) {
-  const isActiveState = isSpeaking || isThinking || isListening || isTranscribing;
+  const [presetMenuOpen, setPresetMenuOpen] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const statusDotClass = isListening
+  useEffect(() => {
+    setImgFailed(false);
+  }, [selectedPreset.id]);
+
+  useEffect(() => {
+    if (!presetMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setPresetMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [presetMenuOpen]);
+
+  const isActiveState =
+    !isAvatarPaused && (isSpeaking || isThinking || isListening || isTranscribing);
+  const canStopSpeech = isSpeaking || isThinking;
+
+  const statusDotClass = isAvatarPaused
+    ? 'bg-amber-400'
+    : isListening
     ? 'bg-rose-500 animate-pulse'
     : isSpeaking
     ? 'bg-emerald-500 animate-pulse'
-    : isThinking || isTranscribing
+    : isThinking || isTranscribing || isConnectingAnam
     ? 'bg-amber-500 animate-pulse'
-    : 'bg-emerald-500/80';
+    : anamConnected
+    ? 'bg-emerald-500'
+    : 'bg-muted-foreground/50';
 
-  const stageCaption = isTranscribing
+  const stageCaption = isAvatarPaused
+    ? 'Avatar paused — press Resume to continue'
+    : isConnectingAnam
+    ? 'Establishing photorealistic HD studio stream...'
+    : isTranscribing
     ? 'Transcribing your voice...'
     : isListening
     ? 'Listening — speak naturally...'
     : isThinking
     ? 'Thinking through your question...'
     : isSpeaking
-    ? 'Speaking response...'
-    : 'Ask a question or start the live video avatar';
+    ? 'Speaking — press Stop or Pause anytime'
+    : anamConnected
+    ? 'Live HD avatar ready — ask anything'
+    : 'Start live video or ask a question below';
+
+  const reactiveGlowOpacity =
+    isSpeaking && !isAvatarPaused ? Math.min(0.85, 0.28 + audioLevel * 0.65) : 0;
 
   return (
-    <section className="relative flex h-full flex-col overflow-hidden bg-background">
-      {/* Subtle Studio Ambient Glow */}
+    <section className="relative flex h-full flex-col overflow-hidden bg-gradient-to-b from-background via-background to-muted/30">
+      {/* Studio Ambient Rim Lighting */}
       <div
         className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${
-          isActiveState ? 'opacity-100' : 'opacity-65'
-        } bg-[radial-gradient(ellipse_at_center,oklch(0.7686_0.1647_70.0804_/_0.08),transparent_62%)]`}
+          isActiveState ? 'opacity-100' : 'opacity-60'
+        } bg-[radial-gradient(ellipse_at_center,oklch(0.7686_0.1647_70.0804_/_0.11),transparent_65%)]`}
       />
 
-      {/* Minimal Top Bar */}
-      <header className="relative z-10 flex h-14 shrink-0 items-center justify-between px-4">
-        <div className="flex items-center gap-2">
+      {/* Studio Top Bar */}
+      <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 px-4">
+        <div className="flex items-center gap-2 min-w-0">
           {/* Mobile drawer trigger */}
           <button
             type="button"
@@ -104,13 +161,93 @@ export function AvatarStage({
             </button>
           )}
 
-          <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-muted/40 px-3 py-1 text-xs font-medium text-foreground/90 backdrop-blur-xs">
+          {/* Live Status Badge */}
+          <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/80 px-3 py-1 text-xs font-medium text-foreground shadow-2xs backdrop-blur-md">
             <span className={`h-2 w-2 rounded-full ${statusDotClass}`} />
             <span>{statusLabel}</span>
+            {anamConnected && !isAvatarPaused && (
+              <span className="hidden sm:inline-block rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-600 dark:text-emerald-400">
+                HD
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Presenter Selector */}
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setPresetMenuOpen((prev) => !prev)}
+              disabled={isConnectingAnam}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/85 px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs backdrop-blur-md transition-colors hover:bg-muted/80 disabled:opacity-50"
+              title="Switch AI Avatar Presenter"
+            >
+              {!imgFailed ? (
+                <img
+                  src={selectedPreset.imageUrl}
+                  alt={selectedPreset.name}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
+                  className="h-5 w-5 rounded-full object-cover object-top ring-1 ring-border"
+                />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 text-primary" />
+              )}
+              <span className="hidden md:inline max-w-[100px] truncate">
+                {selectedPreset.name}
+              </span>
+              <ChevronDown className="h-3 w-3 text-muted-foreground" />
+            </button>
+
+            {presetMenuOpen && (
+              <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-border bg-popover/95 p-1.5 shadow-xl backdrop-blur-xl">
+                <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Select AI Presenter
+                </div>
+                <div className="space-y-0.5">
+                  {avatarPresets.map((preset) => {
+                    const isSelected = preset.id === selectedPreset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          setPresetMenuOpen(false);
+                          onSelectPreset(preset.id);
+                        }}
+                        className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                          isSelected
+                            ? 'bg-primary/12 text-foreground'
+                            : 'hover:bg-muted/80 text-foreground/90'
+                        }`}
+                      >
+                        <img
+                          src={preset.imageUrl}
+                          alt={preset.name}
+                          referrerPolicy="no-referrer"
+                          className="h-9 w-9 shrink-0 rounded-full object-cover object-top ring-1 ring-border"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-semibold">
+                            {preset.name}
+                          </div>
+                          <div className="truncate text-[11px] text-muted-foreground">
+                            {preset.role}
+                          </div>
+                        </div>
+                        {isSelected && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Start / Disconnect Live Video Avatar */}
           <button
             type="button"
             onClick={onToggleAnamAvatar}
@@ -118,7 +255,7 @@ export function AvatarStage({
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${
               anamConnected
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15'
-                : 'border-border/80 bg-background text-foreground hover:bg-muted/70'
+                : 'border-border/80 bg-card/85 text-foreground hover:bg-muted/70'
             }`}
             title={
               anamConnected
@@ -133,24 +270,25 @@ export function AvatarStage({
             ) : (
               <VideoOff className="h-3.5 w-3.5 text-muted-foreground" />
             )}
-            <span>
+            <span className="hidden sm:inline">
               {isConnectingAnam
                 ? 'Connecting...'
                 : anamConnected
-                ? 'Avatar Live'
-                : 'Start Avatar'}
+                ? 'Live'
+                : 'Start Video'}
             </span>
           </button>
 
+          {/* Mute / Unmute */}
           <button
             type="button"
             onClick={onToggleMute}
             className={`rounded-full border border-border/70 p-2 transition-colors ${
               isMuted
-                ? 'bg-muted text-foreground'
-                : 'bg-background text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                ? 'bg-destructive/12 border-destructive/30 text-destructive'
+                : 'bg-card/85 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
             }`}
-            title={isMuted ? 'Unmute voice' : 'Mute voice'}
+            title={isMuted ? 'Unmute avatar audio' : 'Mute avatar audio'}
           >
             {isMuted ? (
               <VolumeX className="h-4 w-4" />
@@ -159,10 +297,11 @@ export function AvatarStage({
             )}
           </button>
 
+          {/* Theme Toggle */}
           <button
             type="button"
             onClick={onToggleTheme}
-            className="rounded-full border border-border/70 bg-background p-2 text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
+            className="rounded-full border border-border/70 bg-card/85 p-2 text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
             title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -170,122 +309,245 @@ export function AvatarStage({
         </div>
       </header>
 
-      {/* Main Centered Avatar Area */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-4 lg:py-6">
+      {/* Main Studio Stage */}
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-4 pt-1 lg:px-6 lg:pb-6">
         {anamError && (
-          <div className="mb-4 max-w-sm rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-center text-xs text-destructive">
+          <div className="mb-3 max-w-md rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-center text-xs text-destructive">
             {anamError}
           </div>
         )}
 
-        {anamConnected ? (
-          <div className="flex h-full w-full max-w-xl items-center justify-center">
-            <div
-              className={`relative aspect-[4/3] max-h-full w-full overflow-hidden rounded-3xl bg-black shadow-2xl transition-all duration-300 ${
-                isSpeaking
-                  ? 'ring-2 ring-primary/60'
-                  : 'ring-1 ring-border/60'
-              }`}
-            >
+        {/* Photorealistic Studio Frame */}
+        <div className="relative flex h-full w-full max-w-2xl items-center justify-center">
+          <div
+            className={`relative aspect-[4/3] max-h-full w-full overflow-hidden rounded-[26px] border bg-zinc-950 shadow-2xl transition-all duration-300 ${
+              isAvatarPaused
+                ? 'border-amber-500/45 ring-2 ring-amber-500/20'
+                : isSpeaking
+                ? 'border-primary/60 ring-2 ring-primary/35'
+                : isListening
+                ? 'border-rose-500/50 ring-2 ring-rose-500/25'
+                : 'border-border/70 ring-1 ring-white/10'
+            }`}
+            style={
+              reactiveGlowOpacity > 0
+                ? {
+                    boxShadow: `0 22px 60px -12px rgba(217, 155, 38, ${reactiveGlowOpacity * 0.45})`,
+                  }
+                : undefined
+            }
+          >
+            {/* Photorealistic Poster / Standby Portrait Layer */}
+            {!imgFailed ? (
+              <img
+                src={selectedPreset.imageUrl}
+                alt={selectedPreset.name}
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                className={`absolute inset-0 h-full w-full object-cover object-top transition-all duration-700 ${
+                  anamConnected && isVideoReady
+                    ? 'opacity-0 scale-100'
+                    : isSpeaking && !isAvatarPaused
+                    ? 'opacity-100 scale-[1.015]'
+                    : 'opacity-100 scale-100'
+                }`}
+              />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-zinc-900 to-zinc-950">
+                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white p-2 shadow-xl">
+                  <Image
+                    src="/images/iiitbh-logo.png"
+                    alt="IIIT Bhagalpur"
+                    width={64}
+                    height={64}
+                    className="h-full w-full rounded-full object-contain"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Live Anam WebRTC Video Layer */}
+            {anamConnected && (
               <video
                 id="anam-avatar-video"
                 autoPlay
                 playsInline
-                muted={isMuted}
-                className="h-full w-full object-cover"
+                muted={isMuted || isAvatarPaused}
+                className={`relative z-10 h-full w-full object-cover object-top transition-opacity duration-500 ${
+                  isVideoReady ? 'opacity-100' : 'opacity-0'
+                } ${isAvatarPaused ? 'brightness-75 saturate-75' : ''}`}
               />
-              <div className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                IIITBH Live Avatar
+            )}
+
+            {/* Subtle Studio Vignette & Contrast Polish */}
+            <div className="pointer-events-none absolute inset-0 z-20 bg-[radial-gradient(circle_at_center,transparent_56%,rgba(0,0,0,0.48)_100%)]" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+
+            {/* Top-Left Institute / Studio Badge */}
+            <div className="pointer-events-none absolute left-3.5 top-3.5 z-30 flex items-center gap-2 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 text-[11px] font-medium text-white/95 backdrop-blur-md">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white p-0.5">
+                <Image
+                  src="/images/iiitbh-logo.png"
+                  alt="IIITBH"
+                  width={14}
+                  height={14}
+                  className="h-full w-full rounded-full object-contain"
+                />
+              </span>
+              <span>Mitra · IIIT Bhagalpur</span>
+            </div>
+
+            {/* Connecting Indicator Overlay */}
+            {isConnectingAnam && (
+              <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/25 backdrop-blur-[1px]">
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/70 px-4 py-2 text-xs font-medium text-white shadow-lg backdrop-blur-md">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                  <span>Connecting photorealistic avatar...</span>
+                </div>
+              </div>
+            )}
+
+            {/* Paused Overlay */}
+            {isAvatarPaused && (
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/30 backdrop-blur-[2px]">
+                <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-black/75 px-3.5 py-1.5 text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md">
+                  <Pause className="h-3.5 w-3.5 text-amber-400" />
+                  <span>Avatar Paused</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onTogglePause}
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-zinc-950 shadow-xl transition-transform hover:scale-[1.03] active:scale-[0.98]"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <span>Resume Avatar</span>
+                </button>
+              </div>
+            )}
+
+            {/* Standby CTA when Video Avatar is disconnected */}
+            {!anamConnected && !isConnectingAnam && !isAvatarPaused && (
+              <div className="absolute right-3.5 top-3.5 z-30">
+                <button
+                  type="button"
+                  onClick={onToggleAnamAvatar}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-1.5 text-[11px] font-medium text-white shadow-md backdrop-blur-md transition-all hover:bg-black/80"
+                >
+                  <Video className="h-3.5 w-3.5 text-emerald-400" />
+                  <span>Start Live Video</span>
+                </button>
+              </div>
+            )}
+
+            {/* Bottom Floating Studio Control Dock */}
+            <div className="absolute inset-x-3 bottom-3 z-30 flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/55 px-3.5 py-2 text-white shadow-xl backdrop-blur-xl">
+              {/* Left: Presenter Info + Live Equalizer */}
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-6 items-center gap-0.5 px-1">
+                  {[0.4, 0.75, 1, 0.7, 0.45].map((ratio, idx) => {
+                    const dynamicHeight =
+                      isSpeaking && !isAvatarPaused
+                        ? Math.max(
+                            5,
+                            Math.round((0.35 + audioLevel * 0.85) * ratio * 20)
+                          )
+                        : isListening
+                        ? Math.round(ratio * 14)
+                        : 4;
+                    return (
+                      <span
+                        key={idx}
+                        className={`w-1 rounded-full transition-all duration-100 ${
+                          isAvatarPaused
+                            ? 'bg-amber-400/70'
+                            : isSpeaking
+                            ? 'bg-emerald-400'
+                            : isListening
+                            ? 'bg-rose-400 animate-wave-bar'
+                            : isThinking
+                            ? 'bg-amber-400 animate-pulse'
+                            : 'bg-white/40'
+                        }`}
+                        style={{
+                          height: `${dynamicHeight}px`,
+                          animationDelay: `${idx * 90}ms`,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold leading-tight text-white">
+                    {selectedPreset.name}
+                  </div>
+                  <div className="truncate text-[10.5px] text-white/75">
+                    {stageCaption}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Pause / Stop / Mute Controls */}
+              <div className="flex shrink-0 items-center gap-1.5">
+                {canStopSpeech && (
+                  <button
+                    type="button"
+                    onClick={onStopSpeaking}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white shadow-md transition-all hover:bg-rose-600 active:scale-95"
+                    title="Stop avatar speaking right now"
+                  >
+                    <Square className="h-3 w-3 fill-current" />
+                    <span>Stop</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onTogglePause}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all active:scale-95 ${
+                    isAvatarPaused
+                      ? 'border-emerald-400/40 bg-emerald-500 text-white hover:bg-emerald-600'
+                      : 'border-white/20 bg-white/15 text-white hover:bg-white/25'
+                  }`}
+                  title={
+                    isAvatarPaused
+                      ? 'Resume avatar'
+                      : 'Pause and stop avatar right here'
+                  }
+                >
+                  {isAvatarPaused ? (
+                    <>
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      <span>Resume</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="h-3.5 w-3.5" />
+                      <span>Pause</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleMute}
+                  className={`rounded-full border p-1.5 transition-colors ${
+                    isMuted
+                      ? 'border-rose-400/40 bg-rose-500/25 text-rose-200'
+                      : 'border-white/15 bg-white/10 text-white/85 hover:bg-white/20'
+                  }`}
+                  title={isMuted ? 'Unmute audio' : 'Mute audio'}
+                >
+                  {isMuted ? (
+                    <VolumeX className="h-3.5 w-3.5" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  )}
+                </button>
               </div>
             </div>
           </div>
-        ) : (
-          <div className="flex flex-col items-center text-center">
-            {/* Luminous Ambient Voice Orb */}
-            <div className="relative flex h-36 w-36 items-center justify-center sm:h-48 sm:w-48 lg:h-64 lg:w-64">
-              {/* Outer Halo */}
-              <div
-                className={`absolute inset-2 rounded-full transition-all duration-700 ${
-                  isSpeaking
-                    ? 'scale-110 bg-primary/20 blur-2xl'
-                    : isListening
-                    ? 'scale-110 bg-rose-500/15 blur-2xl'
-                    : isThinking
-                    ? 'scale-105 bg-primary/15 blur-2xl animate-pulse'
-                    : 'bg-primary/10 blur-2xl animate-orb-breathe'
-                }`}
-              />
-
-              {/* Subtle Orbital Ring */}
-              <div
-                className={`absolute inset-3 rounded-full border transition-all duration-500 lg:inset-4 ${
-                  isSpeaking
-                    ? 'scale-105 border-primary/35'
-                    : isListening
-                    ? 'scale-105 border-rose-500/30'
-                    : 'border-border/60'
-                }`}
-              />
-
-              {/* Core Sphere */}
-              <div
-                className={`relative flex h-28 w-28 flex-col items-center justify-center rounded-full border bg-gradient-to-b from-card via-card to-muted/70 shadow-xl transition-all duration-300 sm:h-36 sm:w-36 lg:h-44 lg:w-44 ${
-                  isSpeaking
-                    ? 'scale-[1.03] border-primary/50 shadow-primary/15'
-                    : isListening
-                    ? 'scale-[1.02] border-rose-500/40'
-                    : isThinking
-                    ? 'border-primary/40'
-                    : 'border-border/80'
-                }`}
-              >
-                {/* Crest */}
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white p-1 shadow-xs ring-1 ring-border/70 sm:h-11 sm:w-11 lg:h-12 lg:w-12">
-                  <Image
-                    src="/images/iiitbh-logo.png"
-                    alt="IIIT Bhagalpur"
-                    width={40}
-                    height={40}
-                    className="h-full w-full rounded-full object-contain"
-                  />
-                </div>
-
-                {/* Organic Voice Equalizer */}
-                <div className="mt-2.5 flex h-4 items-center gap-1 lg:mt-3.5 lg:h-5">
-                  {[0.45, 0.85, 1, 0.7, 0.5].map((ratio, idx) => (
-                    <span
-                      key={idx}
-                      className={`w-1 rounded-full transition-all duration-200 ${
-                        isSpeaking
-                          ? 'bg-primary animate-wave-bar'
-                          : isListening
-                          ? 'bg-rose-500 animate-wave-bar'
-                          : isThinking
-                          ? 'bg-primary/70 animate-pulse'
-                          : 'bg-muted-foreground/30'
-                      }`}
-                      style={{
-                        height:
-                          isSpeaking || isListening
-                            ? `${Math.round(ratio * 18)}px`
-                            : '4px',
-                        animationDelay: `${idx * 110}ms`,
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <h2 className="mt-2 text-sm font-semibold tracking-tight text-foreground sm:mt-3 sm:text-base">
-              IIIT Bhagalpur Campus Assistant
-            </h2>
-            <p className="mt-0.5 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              {stageCaption}
-            </p>
-          </div>
-        )}
+        </div>
       </div>
     </section>
   );
