@@ -82,6 +82,7 @@ export function BentoChatUI() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const anamClientRef = useRef<AnamClient | null>(null);
+  const anamAutoStartedRef = useRef(false);
 
   const activeSession =
     sessions.find((s) => s.id === activeSessionId) ?? sessions[0];
@@ -91,11 +92,25 @@ export function BentoChatUI() {
   }, [activeSession.messages]);
 
   useEffect(() => {
-    return () => {
+    if (!anamAutoStartedRef.current) {
+      anamAutoStartedRef.current = true;
+      toggleAnamAvatar();
+    }
+
+    const handleBeforeUnload = () => {
       if (anamClientRef.current?.isStreaming()) {
         anamClientRef.current.stopStreaming().catch(() => {});
       }
     };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      if (anamClientRef.current?.isStreaming()) {
+        anamClientRef.current.stopStreaming().catch(() => {});
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggleAnamAvatar = async () => {
@@ -137,10 +152,23 @@ export function BentoChatUI() {
     }
   };
 
-  // Play TTS via /api/ai/tts
+  // Play TTS via Anam Avatar when connected (synchronized lip-sync), else /api/ai/tts
   const playTTS = useCallback(
     async (text: string) => {
       if (isMuted || !text.trim()) return;
+
+      if (anamConnected && anamClientRef.current) {
+        try {
+          setIsSpeaking(true);
+          await anamClientRef.current.talk(text);
+        } catch {
+          // Fallback to /api/ai/tts if Anam talk fails
+        } finally {
+          setIsSpeaking(false);
+        }
+        return;
+      }
+
       try {
         setIsSpeaking(true);
         const res = await fetch('/api/ai/tts', {
@@ -172,7 +200,7 @@ export function BentoChatUI() {
         setIsSpeaking(false);
       }
     },
-    [isMuted]
+    [isMuted, anamConnected]
   );
 
   // Load session history from /api/ai/session/{session_id}
@@ -478,8 +506,8 @@ export function BentoChatUI() {
     <div className="min-h-screen w-full bg-background text-foreground p-3 md:p-5 font-sans antialiased">
       {/* 3-Column Bento Grid */}
       <div className="mx-auto grid h-[calc(100vh-1.5rem)] md:h-[calc(100vh-2.5rem)] max-w-[1600px] grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* LEFT SECTION: ChatGPT-style Chat History */}
-        <aside className="hidden lg:flex lg:col-span-3 flex-col min-h-0 rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md overflow-hidden shadow-sm transition-all">
+        {/* LEFT SECTION: Compact Chat History */}
+        <aside className="hidden lg:flex lg:col-span-2 flex-col min-h-0 rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md overflow-hidden shadow-sm transition-all">
           <div className="flex items-center justify-between border-b border-border/70 px-4 py-3.5 bg-muted/30">
             <span className="text-base font-semibold tracking-[-0.015em] text-foreground">
               Chat History
@@ -558,8 +586,10 @@ export function BentoChatUI() {
         </aside>
 
         {/* MIDDLE SECTION: Interactive AI Avatar Stage */}
-        <main className="lg:col-span-5 flex flex-col min-h-0">
-          <section className="relative flex-1 flex flex-col items-center justify-center rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md p-6 overflow-hidden shadow-sm">
+        <main className="lg:col-span-6 flex flex-col min-h-0">
+          <section className="relative flex-1 flex flex-col items-center justify-center rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md p-8 md:p-12 overflow-hidden shadow-sm">
+            {/* Subtle Ambient Glow */}
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,oklch(0.7686_0.1647_70.0804_/_0.07),transparent_65%)]" />
             {/* Top Status Bar */}
             <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
               <span className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/60 px-3 py-1 text-xs font-medium text-foreground shadow-2xs">
@@ -624,7 +654,7 @@ export function BentoChatUI() {
 
             {/* Central Avatar Stage: Anam WebRTC Video OR Fallback Orb */}
             {anamConnected ? (
-              <div className="relative my-6 w-full max-w-md aspect-[4/3] overflow-hidden rounded-2xl border border-primary/30 bg-black shadow-lg">
+              <div className="relative my-8 w-full max-w-xl aspect-[4/3] overflow-hidden rounded-3xl border border-primary/30 bg-black shadow-xl ring-1 ring-primary/10">
                 <video
                   id="anam-avatar-video"
                   autoPlay
@@ -634,19 +664,19 @@ export function BentoChatUI() {
                 />
               </div>
             ) : (
-              <div className="relative flex items-center justify-center my-8">
+              <div className="relative flex items-center justify-center my-10">
               <div
-                className={`absolute h-56 w-56 rounded-full border border-primary/15 transition-transform duration-700 ${
+                className={`absolute h-64 w-64 rounded-full border border-primary/15 transition-transform duration-700 ${
                   isSpeaking ? 'scale-110 rotate-45' : 'scale-100'
                 }`}
               />
               <div
-                className={`absolute h-48 w-48 rounded-full bg-primary/15 blur-2xl transition-all duration-500 ${
+                className={`absolute h-56 w-56 rounded-full bg-primary/15 blur-2xl transition-all duration-500 ${
                   isSpeaking || isThinking ? 'scale-125 bg-primary/25' : 'scale-100'
                 }`}
               />
               <div
-                className={`relative flex h-40 w-40 items-center justify-center rounded-full border-2 transition-all duration-300 ${
+                className={`relative flex h-48 w-48 items-center justify-center rounded-full border-2 transition-all duration-300 ${
                   isSpeaking
                     ? 'border-primary shadow-xl scale-105'
                     : isThinking
@@ -654,29 +684,29 @@ export function BentoChatUI() {
                     : 'border-border shadow-md'
                 } bg-gradient-to-b from-muted/80 to-card`}
               >
-                <div className="flex flex-col items-center gap-3">
-                  <div className="flex items-center gap-4">
+                <div className="flex flex-col items-center gap-3.5">
+                  <div className="flex items-center gap-5">
                     <span
-                      className={`h-3 w-3 rounded-full bg-primary transition-transform duration-200 ${
+                      className={`h-3.5 w-3.5 rounded-full bg-primary transition-transform duration-200 ${
                         isSpeaking ? 'scale-y-125' : ''
                       }`}
                     />
                     <span
-                      className={`h-3 w-3 rounded-full bg-primary transition-transform duration-200 ${
+                      className={`h-3.5 w-3.5 rounded-full bg-primary transition-transform duration-200 ${
                         isSpeaking ? 'scale-y-125' : ''
                       }`}
                     />
                   </div>
                   {/* Voice Waveform Bars */}
-                  <div className="flex items-end gap-1.5 h-5">
+                  <div className="flex items-end gap-1.5 h-6">
                     {[0.4, 0.9, 0.6, 1, 0.5].map((h, i) => (
                       <span
                         key={i}
-                        className={`w-1 rounded-full bg-primary transition-all duration-200 ${
+                        className={`w-1.5 rounded-full bg-primary transition-all duration-200 ${
                           isSpeaking ? 'animate-pulse' : 'opacity-35'
                         }`}
                         style={{
-                          height: isSpeaking ? `${h * 18}px` : '4px',
+                          height: isSpeaking ? `${h * 22}px` : '4px',
                         }}
                       />
                     ))}
@@ -685,15 +715,6 @@ export function BentoChatUI() {
               </div>
             </div>
             )}
-
-            <div className="text-center space-y-1.5 max-w-md">
-              <h2 className="text-2xl font-semibold tracking-[-0.02em] leading-snug text-foreground">
-                Hey aditya, what should we build today?
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Mitra Avatar · connected to AI backend
-              </p>
-            </div>
           </section>
         </main>
 

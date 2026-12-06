@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const BACKEND_URL =
-  process.env.BACKEND_URL || 'https://project-d7dd.onrender.com';
+const BACKEND_URL = (
+  process.env.BACKEND_URL ||
+  process.env.NEXT_PUBLIC_BACKEND_URL ||
+  'http://127.0.0.1:8000'
+).replace(/\/+$/, '');
 
 async function proxyRequest(
   req: NextRequest,
