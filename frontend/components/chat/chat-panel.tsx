@@ -7,7 +7,6 @@ import {
   Check,
   Copy,
   Loader2,
-  MessageSquareText,
   Mic,
   MicOff,
   RefreshCw,
@@ -31,8 +30,6 @@ interface ChatPanelProps {
   isSyncingSession: boolean;
   isThinking: boolean;
   isSpeaking?: boolean;
-  chatMode?: 'voice' | 'text';
-  onChatModeChange?: (mode: 'voice' | 'text') => void;
   isCreatingChat: boolean;
   isListening: boolean;
   isTranscribing: boolean;
@@ -56,8 +53,6 @@ export function ChatPanel({
   isSyncingSession,
   isThinking,
   isSpeaking = false,
-  chatMode = 'voice',
-  onChatModeChange,
   isCreatingChat,
   isListening,
   isTranscribing,
@@ -108,41 +103,6 @@ export function ChatPanel({
         </h1>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {onChatModeChange && (
-            <div
-              className="inline-flex items-center rounded-full border border-border/80 bg-muted/50 p-0.5 text-[11px] font-medium"
-              role="group"
-              aria-label="Chat interaction mode"
-            >
-              <button
-                type="button"
-                onClick={() => onChatModeChange('text')}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-all ${
-                  chatMode === 'text'
-                    ? 'bg-background text-foreground shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-                title="Written text chat mode (silent replies)"
-              >
-                <MessageSquareText className="h-3 w-3" />
-                <span>Text</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onChatModeChange('voice')}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-all ${
-                  chatMode === 'voice'
-                    ? 'bg-background text-foreground shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-                title="Voice + live avatar mode"
-              >
-                <Volume2 className="h-3 w-3" />
-                <span>Voice</span>
-              </button>
-            </div>
-          )}
-
           {isLoadingSession && (
             <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
           )}
@@ -340,8 +300,6 @@ export function ChatPanel({
                 ? 'Listening... tap mic to stop'
                 : isTranscribing
                 ? 'Transcribing speech...'
-                : chatMode === 'text'
-                ? 'Write a message (text mode)...'
                 : 'Write a message or tap mic to speak...'
             }
             className="max-h-[150px] w-full resize-none bg-transparent py-1 text-[14.5px] leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none"
@@ -353,8 +311,6 @@ export function ChatPanel({
                 ? 'Recording audio...'
                 : isTranscribing
                 ? 'Converting speech to text...'
-                : chatMode === 'text'
-                ? 'Text mode · Enter to send'
                 : 'Enter to send · Shift+Enter for new line'}
             </span>
 

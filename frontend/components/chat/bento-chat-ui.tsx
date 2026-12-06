@@ -98,7 +98,6 @@ export function BentoChatUI() {
 
   const [isThinking, setIsThinking] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [chatMode, setChatMode] = useState<'voice' | 'text'>('voice');
   const [isMuted, setIsMuted] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -127,7 +126,6 @@ export function BentoChatUI() {
   const cueChannelOpenRef = useRef(false);
   const isPausedRef = useRef(false);
   const isMutedRef = useRef(false);
-  const chatModeRef = useRef<'voice' | 'text'>('voice');
   const talkStreamEndedRef = useRef(true);
   const lastAudioActiveAtRef = useRef(0);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -158,36 +156,6 @@ export function BentoChatUI() {
   useEffect(() => {
     isMutedRef.current = isMuted;
   }, [isMuted]);
-
-  useEffect(() => {
-    chatModeRef.current = chatMode;
-  }, [chatMode]);
-
-  const handleChangeChatMode = useCallback(
-    (mode: 'voice' | 'text') => {
-      chatModeRef.current = mode;
-      setChatMode(mode);
-      if (mode === 'text') {
-        if (audioRef.current) {
-          audioRef.current.pause();
-        }
-        if (activeTalkStreamRef.current?.isActive()) {
-          activeTalkStreamRef.current.endMessage().catch(() => {});
-          activeTalkStreamRef.current = null;
-        }
-        if (anamClientRef.current?.isStreaming()) {
-          try {
-            anamClientRef.current.interruptPersona();
-          } catch {
-            // ignore
-          }
-        }
-        setIsSpeaking(false);
-        setAudioLevel(0);
-      }
-    },
-    []
-  );
 
   const selectedPreset =
     avatarPresets.find((p) => p.id === selectedPresetId) ?? avatarPresets[0];
@@ -694,10 +662,7 @@ export function BentoChatUI() {
   const playTTS = useCallback(
     async (text: string, options?: { force?: boolean }) => {
       const cleaned = sanitizeTextForSpeech(text).trim();
-      if (!cleaned) return;
-      if ((isMutedRef.current || chatModeRef.current === 'text') && !options?.force) {
-        return;
-      }
+      if (isMutedRef.current || !cleaned) return;
 
       if (isPausedRef.current) {
         if (!options?.force) return;
@@ -1210,10 +1175,7 @@ export function BentoChatUI() {
 
     const isAnamActive = Boolean(anamClientRef.current?.isStreaming());
     const shouldStreamSpeech =
-      isAnamActive &&
-      chatModeRef.current === 'voice' &&
-      !isPausedRef.current &&
-      !isMutedRef.current;
+      isAnamActive && !isPausedRef.current && !isMutedRef.current;
     const talkStream = shouldStreamSpeech
       ? anamClientRef.current!.createTalkMessageStream()
       : null;
@@ -1378,7 +1340,6 @@ export function BentoChatUI() {
           if (
             isAnamActive &&
             fullText &&
-            chatModeRef.current === 'voice' &&
             !isPausedRef.current &&
             !isMutedRef.current
           ) {
@@ -1436,7 +1397,6 @@ export function BentoChatUI() {
         fullText &&
         !isAnamActive &&
         !wasAborted &&
-        chatModeRef.current === 'voice' &&
         !isPausedRef.current &&
         !isMutedRef.current
       ) {
@@ -1688,8 +1648,6 @@ export function BentoChatUI() {
             isSyncingSession={isSyncingSession}
             isThinking={isThinking}
             isSpeaking={isSpeaking}
-            chatMode={chatMode}
-            onChatModeChange={handleChangeChatMode}
             isCreatingChat={isCreatingChat}
             isListening={isListening}
             isTranscribing={isTranscribing}
