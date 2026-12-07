@@ -1,6 +1,8 @@
 import { NextRequest } from 'next/server';
 import { proxyAuthenticatedRequest } from '@/lib/auth-server';
 
+export const dynamic = 'force-dynamic';
+
 async function handleAiProxy(
   req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
