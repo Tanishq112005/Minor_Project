@@ -1300,7 +1300,10 @@ export function BentoChatUI() {
           !isPausedRef.current &&
           !isMutedRef.current
         ) {
-          await talkStream.streamMessageChunk('', true).catch(() => {});
+          await Promise.race([
+            talkStream.streamMessageChunk('', true).catch(() => {}),
+            new Promise((resolve) => setTimeout(resolve, 2500)),
+          ]);
         }
         talkStreamEndedRef.current = true;
         if (didSendSpeechChunk) {
@@ -1447,6 +1450,7 @@ export function BentoChatUI() {
           if (res.ok) {
             const data = await res.json();
             const transcript = (data.text || data.transcript || '').trim();
+            setIsTranscribing(false);
             if (transcript) {
               await handleSend(transcript);
             } else {

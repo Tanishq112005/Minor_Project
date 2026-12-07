@@ -10,14 +10,12 @@ logger = logging.getLogger(__name__)
 
 # Curated list of popular free models available on OpenRouter
 FREE_OPENROUTER_MODELS = [
-    "google/gemini-2.0-flash-exp:free",
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "meta-llama/llama-3.1-8b-instruct:free",
-    "qwen/qwen-2.5-72b-instruct:free",
-    "deepseek/deepseek-r1:free",
-    "deepseek/deepseek-chat:free",
-    "mistralai/mistral-7b-instruct:free",
-    "microsoft/phi-3-mini-128k-instruct:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "liquid/lfm-3-1.7b:free",
 ]
 
 
@@ -40,7 +38,7 @@ class OpenRouterClient:
         self.api_key = api_key or os.getenv("OPENROUTER_API_KEY", "")
         self.model_name = (
             model_name
-            or os.getenv("OPENROUTER_MODEL_NAME", "google/gemini-2.0-flash-exp:free")
+            or os.getenv("OPENROUTER_MODEL_NAME", "nvidia/nemotron-3.5-lightning:free")
         )
         self.base_url = (
             base_url

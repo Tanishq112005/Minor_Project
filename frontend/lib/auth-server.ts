@@ -420,6 +420,11 @@ export async function proxyAuthenticatedRequest(
     if (upstreamType) responseHeaders.set('content-type', upstreamType);
     const cacheControl = upstream.headers.get('cache-control');
     if (cacheControl) responseHeaders.set('cache-control', cacheControl);
+    if (upstreamType?.includes('text/event-stream')) {
+      responseHeaders.set('cache-control', 'no-cache, no-transform');
+      responseHeaders.set('x-accel-buffering', 'no');
+      responseHeaders.set('connection', 'keep-alive');
+    }
 
     const response = new NextResponse(upstream.body, {
       status: upstream.status,

@@ -96,6 +96,18 @@ def retrieve_context_node(state: AgentState) -> Dict[str, Any]:
         return {"retrieved_context": "", "metadata": {"sources": []}}
 
 
+def _candidate_models() -> List[str]:
+    """Return configured primary model followed by unique free fallback models."""
+    candidates = [openrouter_client.model_name, *openrouter_client.list_free_models()]
+    seen: set[str] = set()
+    ordered: List[str] = []
+    for m in candidates:
+        if m and m not in seen:
+            seen.add(m)
+            ordered.append(m)
+    return ordered
+
+
 def generate_response_node(state: AgentState) -> Dict[str, Any]:
     """Generate final Markdown-formatted response from LangChain OpenRouter LLM."""
     user_name = state.get("user_name", "Student")
@@ -118,19 +130,19 @@ def generate_response_node(state: AgentState) -> Dict[str, Any]:
             else:
                 messages.append(AIMessage(content=content))
 
+    content: Optional[str] = None
     if openrouter_client.is_configured():
-        try:
-            llm = openrouter_client.get_llm(temperature=0.1)
-            ai_response = llm.invoke(messages)
-            content = ai_response.content if hasattr(ai_response, "content") else str(ai_response)
-        except Exception as e:
-            logger.warning(f"OpenRouter invocation failed ({e}). Using local fallback response.")
-            content = _generate_local_fallback(
-                query=history[-1].content if history else "",
-                user_name=user_name,
-                retrieved_context=retrieved_context,
-            )
-    else:
+        for candidate_model in _candidate_models():
+            try:
+                llm = openrouter_client.get_llm(model=candidate_model, temperature=0.1)
+                ai_response = llm.invoke(messages)
+                content = ai_response.content if hasattr(ai_response, "content") else str(ai_response)
+                if content:
+                    break
+            except Exception as e:
+                logger.warning(f"OpenRouter invocation failed on '{candidate_model}' ({e}).")
+
+    if not content:
         content = _generate_local_fallback(
             query=history[-1].content if history else "",
             user_name=user_name,
@@ -277,29 +289,34 @@ async def run_agent_stream(
     system_prompt = build_system_prompt(user_name=uname, retrieved_context=retrieved_context)
     accumulated_tokens: List[str] = []
 
-    # If OpenRouter is configured with a real API key, stream tokens
+    # If OpenRouter is configured with a real API key, stream tokens (trying fallback models if needed)
+    streamed_ok = False
     if openrouter_client.is_configured():
-        try:
-            llm = openrouter_client.get_llm(temperature=0.1, streaming=True)
-            messages = (
-                [SystemMessage(content=system_prompt)]
-                + history_messages
-                + [HumanMessage(content=message)]
-            )
-            async for chunk in llm.astream(messages):
-                token = chunk.content if hasattr(chunk, "content") else str(chunk)
-                if token:
-                    accumulated_tokens.append(token)
-                    yield f"data: {json.dumps({'type': 'chunk', 'content': token})}\n\n"
-        except Exception as e:
-            logger.warning(f"Live streaming failed ({e}), streaming fallback.")
-            fallback_text = _generate_local_fallback(message, uname, retrieved_context)
-            for word in fallback_text.split(" "):
-                w = word + " "
-                accumulated_tokens.append(w)
-                yield f"data: {json.dumps({'type': 'chunk', 'content': w})}\n\n"
-                await asyncio.sleep(0.02)
-    else:
+        messages = (
+            [SystemMessage(content=system_prompt)]
+            + history_messages
+            + [HumanMessage(content=message)]
+        )
+        for candidate_model in _candidate_models():
+            try:
+                llm = openrouter_client.get_llm(
+                    model=candidate_model, temperature=0.1, streaming=True
+                )
+                async for chunk in llm.astream(messages):
+                    token = chunk.content if hasattr(chunk, "content") else str(chunk)
+                    if token:
+                        accumulated_tokens.append(token)
+                        yield f"data: {json.dumps({'type': 'chunk', 'content': token})}\n\n"
+                if accumulated_tokens:
+                    streamed_ok = True
+                    break
+            except Exception as e:
+                logger.warning(f"Live streaming failed on '{candidate_model}' ({e}).")
+                if accumulated_tokens:
+                    streamed_ok = True
+                    break
+
+    if not streamed_ok:
         # Stream markdown words with smooth typing animation
         fallback_text = _generate_local_fallback(message, uname, retrieved_context)
         for word in fallback_text.split(" "):
